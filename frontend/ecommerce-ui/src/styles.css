@@ -14,6 +14,38 @@ body {
   min-width: 320px;
 }
 
+.checkout { max-width: 1040px; margin: 0 auto; }
+.checkout .back-cart { color: #0f766e; font-weight: 600; font-size: .9rem; }
+.checkout h1 { margin: 12px 0 24px; }
+.checkout form { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 24px; align-items: start; }
+.checkout .content-panel { padding: 24px; border-radius: 14px; min-width: 0; margin: 0; }
+.checkout legend { float: left; width: 100%; padding: 0; margin-bottom: 18px; }
+.checkout legend, .checkout h2 { font-size: 1.2rem; font-weight: 700; }
+.checkout .address-fields { clear: both; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.checkout .wide { grid-column: 1 / -1; }
+.checkout label { display: block; font-weight: 600; font-size: .9rem; }
+.checkout input, .checkout textarea { display: block; margin-top: 6px; font-size: 1rem; font-weight: 400; color: #17212b; }
+.checkout input:focus, .checkout textarea:focus { outline: 2px solid #0f766e; outline-offset: 1px; }
+.checkout input:read-only { background: #f7f8fa; }
+.checkout small, .checkout p { display: block; color: #52616f; margin: 8px 0 0; font-size: .875rem; font-weight: 400; }
+.checkout .pay-panel { margin-top: 18px; }
+.checkout .pay-panel label { margin-top: 16px; }
+.checkout .test-note { color: #0f635d; font-weight: 600; }
+.checkout aside { position: sticky; top: 96px; }
+.checkout-line { display: flex; justify-content: space-between; gap: 12px; padding: 17px 0; border-bottom: 1px solid #dfe4ea; overflow-wrap: anywhere; }
+.checkout-line strong { white-space: nowrap; }
+.checkout-line.grand { border: 0; font-weight: 700; font-size: 1.15rem; }
+.checkout [role="alert"] { background: #fff3df; color: #7d4009; padding: 12px; border-radius: 8px; margin-bottom: 12px; }
+.checkout .primary-button { width: 100%; min-height: 48px; }
+@media (max-width: 790px) {
+  .checkout form { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  .checkout aside { position: static; }
+  .checkout .content-panel { padding: 16px; }
+}
+@media (max-width: 520px) {
+  .checkout .address-fields { grid-template-columns: minmax(0,1fr); }
+}
+
 button,
 input,
 textarea {

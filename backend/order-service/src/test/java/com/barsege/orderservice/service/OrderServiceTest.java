@@ -32,6 +32,9 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
+    private final com.barsege.orderservice.entity.DeliveryAddress delivery =
+            new com.barsege.orderservice.entity.DeliveryAddress("Ada", "Test", "ada@example.org",
+                    "5000000000", "Ankara", "Çankaya", "06000", "Test Sokak No 1");
 
     @Mock
     private OrderRepository orderRepository;
@@ -52,7 +55,7 @@ class OrderServiceTest {
                 2L, new ProductCatalog.ProductPrice(2L, "Mouse", BigDecimal.TEN)));
         var request = new CreateOrderRequest(null, List.of(
                 new CreateOrderItemRequest(1L, "Keyboard", BigDecimal.ONE, 2, 11L),
-                new CreateOrderItemRequest(2L, "Mouse", BigDecimal.TEN, 1, 11L)));
+                new CreateOrderItemRequest(2L, "Mouse", BigDecimal.TEN, 1, 11L)), delivery);
 
         assertThatThrownBy(() -> orderService.createOrder("user", request))
                 .isInstanceOfSatisfying(PriceChangedException.class, ex -> {
@@ -149,7 +152,7 @@ class OrderServiceTest {
     private CreateOrderRequest createOrderRequest() {
         return new CreateOrderRequest(
                 null,
-                List.of(new CreateOrderItemRequest(1L, "Keyboard", BigDecimal.valueOf(50), 2, 11L))
+                List.of(new CreateOrderItemRequest(1L, "Keyboard", BigDecimal.valueOf(50), 2, 11L)), delivery
         );
     }
 

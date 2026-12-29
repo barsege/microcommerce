@@ -1,9 +1,10 @@
 import { apiClient } from "./apiClient.js";
 
-export function createOrderFromCart(cart, quote) {
+export function createOrderFromCart(cart, quote, delivery) {
   return apiClient("/api/orders", {
     method: "POST",
     body: JSON.stringify({
+      delivery,
       items: (quote ?? cart).items.map((item) => ({
         cartItemId: cart.items.find(line => line.productId === item.productId)?.id,
         productId: item.productId,

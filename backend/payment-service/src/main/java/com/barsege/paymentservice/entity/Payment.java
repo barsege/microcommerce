@@ -27,6 +27,14 @@ public class Payment {
     @Column(nullable = false, unique = true)
     private Long orderId;
 
+    @Column(unique = true)
+    private String checkoutToken;
+
+    @Column(length = 2048)
+    private String checkoutUrl;
+
+    private LocalDateTime checkoutExpiresAt;
+
     // Null on legacy records, whose notifications must not be replayed.
     private Boolean notificationPending;
 

@@ -2,6 +2,12 @@ server:
   port: 8084
 
 spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8089/realms/microcommerce
+          jwk-set-uri: http://localhost:8089/realms/microcommerce/protocol/openid-connect/certs
   application:
     name: payment-service
 
@@ -40,16 +46,12 @@ eureka:
       defaultZone: http://localhost:8761/eureka
 
 payment:
-  provider: iyzico
-  payment-method: IYZICO
+  provider: ${PAYMENT_PROVIDER:iyzico}
+  order-url: ${ORDER_SERVICE_URL:http://localhost:8083}
+  return-url: ${CHECKOUT_RETURN_URL:http://localhost:5173/cart}
 
 iyzico:
-  api-key: ${IYZICO_API_KEY:dummy}
-  secret-key: ${IYZICO_SECRET_KEY:dummy}
+  api-key: ${IYZICO_API_KEY:}
+  secret-key: ${IYZICO_SECRET_KEY:}
   base-url: ${IYZICO_BASE_URL:https://sandbox-api.iyzipay.com}
-  test-card:
-    holder-name: John Doe
-    number: 5528790000000008
-    expire-month: 12
-    expire-year: 2030
-    cvc: 123
+  callback-url: ${IYZICO_CALLBACK_URL:}

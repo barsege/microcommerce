@@ -1,53 +1,71 @@
 package com.barsege.paymentservice.provider;
 
-import com.barsege.paymentservice.dto.PaymentRequest;
-import com.iyzipay.model.Payment;
-import com.iyzipay.request.RetrievePaymentRequest;
+import com.barsege.paymentservice.entity.Payment;
+import com.iyzipay.model.CheckoutForm;
+import com.iyzipay.model.CheckoutFormInitialize;
+import com.iyzipay.request.CreateCheckoutFormInitializeRequest;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.Currency;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
 
 class IyzicoPaymentProviderTest {
     private final IyzicoPaymentProvider provider = new IyzicoPaymentProvider(
-            "key", "secret", "https://example.invalid", "test", "test", "01", "2030", "000");
-    private final PaymentRequest request = new PaymentRequest(42L, "user", BigDecimal.TEN,
-            "TRY", "IYZICO", null, null, null, null, null);
+            "key", "secret", "https://sandbox-api.iyzipay.com", "https://example.invalid/iyzico/callback");
+    private final Payment payment = Payment.builder().orderId(42L).userId("tester")
+            .amount(BigDecimal.TEN).currency(Currency.getInstance("TRY")).checkoutToken("test").build();
 
     @Test
-    void shouldLookUpOriginalChargeAfterTimeout() {
-        try (var sdk = mockStatic(Payment.class)) {
-            sdk.when(() -> Payment.create(any(), any())).thenThrow(new RuntimeException("timeout"));
-            sdk.when(() -> Payment.retrieve(any(), any())).thenAnswer(call -> {
-                RetrievePaymentRequest lookup = call.getArgument(0);
-                assertThat(lookup.getPaymentConversationId()).isEqualTo("42");
-                var paid = new Payment();
-                paid.setStatus("success");
-                paid.setPaymentStatus("SUCCESS");
-                paid.setFraudStatus(1);
-                paid.setPaymentId("tx-42");
-                paid.setBasketId("42");
-                paid.setPaidPrice(BigDecimal.TEN);
-                paid.setCurrency("TRY");
-                return paid;
+    void initializesHostedCheckoutWithOrderAddressAndVerifiedPrice() {
+        try (var sdk = mockStatic(CheckoutFormInitialize.class)) {
+            sdk.when(() -> CheckoutFormInitialize.create(any(), any())).thenAnswer(call -> {
+                CreateCheckoutFormInitializeRequest req = call.getArgument(0);
+                assertThat(req.getPrice()).isEqualByComparingTo("10");
+                assertThat(req.getShippingAddress().getAddress()).contains("Çankaya");
+                assertThat(req.getBuyer().getGsmNumber()).isEqualTo("+905000000000");
+                var form = new CheckoutFormInitialize();
+                form.setStatus("success");
+                form.setToken("test");
+                form.setConversationId("42");
+                form.setSignature(form.generateSignature("secret", List.of("42", "test")));
+                form.setPaymentPageUrl("https://sandbox-cpp.iyzipay.com?token=test");
+                return form;
             });
-            assertThat(provider.pay(request).transactionId()).isEqualTo("tx-42");
-            sdk.verify(() -> Payment.create(any(), any()));
+            var address = new IyzicoPaymentProvider.Delivery("Ada", "Test", "ada@example.org", "5000000000",
+                    "Ankara", "Çankaya", "06000", "Test Sokak No 1");
+            var result = provider.initialize(payment, address,
+                    List.of(new IyzicoPaymentProvider.Line(1L, "Kitap", BigDecimal.TEN)), "11111111111", "127.0.0.1");
+            assertThat(result.token()).isEqualTo("test");
         }
     }
 
     @Test
-    void inconclusiveLookupMustNotBecomeADeclineOrAnotherCharge() {
-        try (var sdk = mockStatic(Payment.class)) {
-            sdk.when(() -> Payment.create(any(), any())).thenThrow(new RuntimeException("timeout"));
-            sdk.when(() -> Payment.retrieve(any(), any())).thenReturn(new Payment());
-            assertThatThrownBy(() -> provider.pay(request)).isInstanceOf(IllegalStateException.class);
-            sdk.verify(() -> Payment.create(any(), any()));
-            sdk.verify(() -> Payment.retrieve(any(), any()));
+    void requiresMatchingSignedPaymentBeforeMarkingPaid() {
+        try (var sdk = mockStatic(CheckoutForm.class)) {
+            var form = new CheckoutForm();
+            form.setStatus("success");
+            form.setPaymentStatus("SUCCESS");
+            form.setPaymentId("txn");
+            form.setBasketId("42");
+            form.setToken("test");
+            form.setConversationId("42");
+            form.setCurrency("TRY");
+            form.setPrice(BigDecimal.TEN);
+            form.setPaidPrice(BigDecimal.TEN);
+            form.setFraudStatus(1);
+            sdk.when(() -> CheckoutForm.retrieve(any(), any())).thenReturn(form);
+            form.setSignature(form.generateSignature("secret", List.of("SUCCESS", "txn", "TRY", "42", "42", 10, 10, "test")));
+            assertThat(provider.retrieve(payment).outcome()).isEqualTo(IyzicoPaymentProvider.Outcome.PAID);
+            payment.setAmount(BigDecimal.ONE);
+            assertThat(provider.retrieve(payment).outcome()).isEqualTo(IyzicoPaymentProvider.Outcome.UNCONFIRMED);
+            payment.setAmount(BigDecimal.TEN);
+            form.setSignature("invalid");
+            assertThat(provider.retrieve(payment).outcome()).isEqualTo(IyzicoPaymentProvider.Outcome.UNCONFIRMED);
         }
     }
 }

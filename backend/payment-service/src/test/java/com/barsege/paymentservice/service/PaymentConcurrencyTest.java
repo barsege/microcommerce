@@ -16,6 +16,17 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import com.barsege.paymentservice.provider.IyzicoPaymentProvider;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.client.RestClient;
+import com.sun.net.httpserver.HttpServer;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -41,6 +52,57 @@ import static org.mockito.Mockito.when;
 class PaymentConcurrencyTest {
     @Autowired PaymentService service;
     @Autowired PaymentRepository payments;
+    @Autowired PlatformTransactionManager manager;
+
+    @Test
+    void hostedCheckoutKeepsOneSessionAndConfirmsOnlyOnce() throws Exception {
+        long id = ThreadLocalRandom.current().nextLong(1, Long.MAX_VALUE);
+        var items = List.of(new PaymentItemEvent(12L, 2, 11L));
+        payments.prepareCheckout(id, "owner", BigDecimal.TEN, "TRY", items);
+        payments.prepareCheckout(id, "owner", BigDecimal.TEN, "TRY", items);
+        var gateway = mock(IyzicoPaymentProvider.class);
+        when(gateway.configured()).thenReturn(true);
+        String token = "test-" + id;
+        when(gateway.initialize(any(), any(), any(), any(), any())).thenReturn(
+                new IyzicoPaymentProvider.Session(token, "https://sandbox-cpp.iyzipay.com", 600));
+        when(gateway.retrieve(any())).thenReturn(new IyzicoPaymentProvider.Result(
+                IyzicoPaymentProvider.Outcome.PAID, "transaction"));
+        var orders = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        orders.createContext("/api/orders/", exchange -> {
+            try (exchange) {
+                String json = exchange.getRequestURI().getPath().endsWith("/delivery")
+                        ? "{\"city\":\"Ankara\"}" : "{\"items\":[],\"orderId\":123}";
+                byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+        });
+        orders.start();
+        try {
+            var tx = new TransactionTemplate(manager);
+            var checkout = new CheckoutService(payments, gateway, RestClient.builder(),
+                    "http://127.0.0.1:" + orders.getAddress().getPort());
+            Jwt owner = Jwt.withTokenValue("local").header("alg", "test").subject("owner").build();
+            Jwt stranger = Jwt.withTokenValue("other").header("alg", "test").subject("other").build();
+            assertThatThrownBy(() -> tx.execute(t -> checkout.start(id, stranger, null, "127.0.0.1")))
+                    .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+            for (int i = 0; i < 2; i++) {
+                var page = tx.execute(t -> checkout.start(id, owner, "11111111111", "127.0.0.1"));
+                assertThat(page.state()).isEqualTo("READY");
+            }
+            verify(gateway, times(1)).initialize(any(), any(), any(), any(), any());
+            tx.execute(t -> checkout.callback(token));
+            tx.execute(t -> checkout.callback(token));
+            verify(gateway, times(1)).retrieve(any());
+            var saved = payments.findByOrderId(id).orElseThrow();
+            assertThat(saved.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
+            assertThat(saved.getNotificationItems()).isEqualTo(items);
+            assertThat(saved.getNotificationPending()).isTrue();
+        } finally {
+            orders.stop(0);
+        }
+    }
     @MockitoBean PaymentProvider provider;
     @MockitoBean PaymentEventPublisher publisher;
 

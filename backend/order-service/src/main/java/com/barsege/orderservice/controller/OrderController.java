@@ -3,6 +3,7 @@ package com.barsege.orderservice.controller;
 import com.barsege.orderservice.dto.request.CreateOrderRequest;
 import com.barsege.orderservice.dto.response.OrderResponse;
 import com.barsege.orderservice.service.OrderService;
+import com.barsege.orderservice.entity.DeliveryAddress;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
@@ -19,6 +20,11 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
+
+    @GetMapping("/{orderId}/delivery")
+    public DeliveryAddress delivery(@AuthenticationPrincipal Jwt jwt, @PathVariable("orderId") Long orderId) {
+        return orderService.getDelivery(orderId, jwt.getSubject());
+    }
 
     @Operation(summary = "Create order for authenticated user", security = @SecurityRequirement(name = "bearerAuth"))
     @PostMapping

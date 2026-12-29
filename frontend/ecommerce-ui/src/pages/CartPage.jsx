@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import ErrorState from "../components/ErrorState.jsx";
 import LoadingState from "../components/LoadingState.jsx";
 import { clearCart, getCart, isPaymentApplied, removeCartItem, updateCartItem } from "../api/cartApi.js";
-import { createOrderFromCart, getOrder } from "../api/orderApi.js";
+import { Link } from "react-router-dom";
+import { getOrder } from "../api/orderApi.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { formatCurrency } from "../utils/formatters.js";
 
 function CartPage() {
   const { isAuthenticated, isLoading, login } = useAuth();
   const [cart, setCart] = useState(null);
-  const [quote, setQuote] = useState(null);
   const [pendingId, setPendingId] = useState(null);
   const [notice, setNotice] = useState("");
   const [refresh, setRefresh] = useState(0);
@@ -19,7 +19,6 @@ function CartPage() {
 
   async function loadCart() {
     setRefresh(value => value + 1);
-    setQuote(null);
     setLoading(true);
     setError("");
 
@@ -90,7 +89,6 @@ function CartPage() {
     try {
       const updatedCart = await updateCartItem(productId, Number(quantity));
       setCart(updatedCart);
-      setQuote(null);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -104,7 +102,6 @@ function CartPage() {
 
     try {
       setCart(await removeCartItem(productId));
-      setQuote(null);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -118,7 +115,6 @@ function CartPage() {
 
     try {
       await clearCart();
-      setQuote(null);
       setCart({ ...cart, items: [], totalAmount: 0 });
     } catch (err) {
       setError(err.message);
@@ -127,28 +123,7 @@ function CartPage() {
     }
   }
 
-  async function handleCreateOrder() {
-    setBusy(true);
-    setError("");
-    setNotice("");
-
-    try {
-      const createdOrder = await createOrderFromCart(cart, quote);
-      setPendingId(createdOrder.orderId);
-      sessionStorage.setItem(`pendingOrder:${cart.userId}`, String(createdOrder.orderId));
-      setQuote(null);
-    } catch (err) {
-      if (err.status === 409 && err.data?.code === "PRICE_CHANGED") {
-        setQuote(err.data);
-        return;
-      }
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const items = (quote ?? cart)?.items || [];
+  const items = cart?.items || [];
 
   if (isLoading) {
     return <LoadingState text="Checking login..." />;
@@ -172,11 +147,11 @@ function CartPage() {
     <section>
       <div className="page-heading">
         <div>
-          <p className="eyebrow">My cart</p>
-          <h1>Cart</h1>
+          <p className="eyebrow">Alışveriş</p>
+          <h1>Sepetim</h1>
         </div>
         <button className="secondary-button" type="button" disabled={busy || loading} onClick={loadCart}>
-          Refresh
+          Yenile
         </button>
       </div>
 
@@ -188,21 +163,15 @@ function CartPage() {
       {!loading && (
         <div className="content-panel">
           {items.length === 0 ? (
-            <p className="muted">Your cart is empty.</p>
+            <p className="muted">Sepetiniz boş.</p>
           ) : (
             <>
-              {quote && (
-                <div className="state-box" role="alert">
-                  <strong>{quote.message}</strong>
-                  <p>Sepetteki toplam {formatCurrency(cart.totalAmount)} · Güncel toplam {formatCurrency(quote.totalAmount)}</p>
-                </div>
-              )}
               <div className="table-list">
                 {items.map((item) => (
                   <div className="cart-row" key={item.productId}>
                     <div>
                       <strong>{item.productName}</strong>
-                      <p className="muted">{formatCurrency(item.unitPrice)} each</p>
+                      <p className="muted">{formatCurrency(item.unitPrice)} / adet</p>
                     </div>
                     <input
                       aria-label={`Quantity for ${item.productName}`}
@@ -214,21 +183,21 @@ function CartPage() {
                     />
                     <strong>{formatCurrency(item.totalPrice)}</strong>
                     <button className="ghost-button" type="button" disabled={busy} onClick={() => handleRemove(item.productId)}>
-                      Remove
+                      Kaldır
                     </button>
                   </div>
                 ))}
               </div>
 
               <div className="summary-row">
-                <strong>Toplam {formatCurrency((quote ?? cart).totalAmount)}</strong>
+                <strong>Toplam {formatCurrency(cart.totalAmount)}</strong>
                 <div className="actions">
                   <button className="secondary-button" type="button" disabled={busy} onClick={handleClearCart}>
-                    Clear cart
+                    Sepeti temizle
                   </button>
-                  <button className="primary-button" type="button" disabled={busy || Boolean(pendingId)} onClick={handleCreateOrder}>
-                    {quote ? "Güncel fiyatları onayla ve sipariş ver" : "Sipariş ver"}
-                  </button>
+                  {!busy && <Link className="primary-button" to="/checkout">
+                    {pendingId ? "Ödemeyi kontrol et" : "Teslimat ve ödeme"}
+                  </Link>}
                 </div>
               </div>
             </>

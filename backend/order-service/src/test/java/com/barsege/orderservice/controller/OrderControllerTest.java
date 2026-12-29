@@ -43,7 +43,7 @@ class OrderControllerTest {
         var request = post("/api/orders").with(jwt().jwt(jwt -> jwt.subject("user")))
                 .contentType("application/json")
                 .content("""
-                        {"items":[{"productId":1,"productName":"Keyboard","unitPrice":5,"quantity":1}]}
+                        {"delivery":{"firstName":"Ada","lastName":"Test","city":"Ankara","district":"Çankaya","street":"Test Sokak No 1","postalCode":"06000","email":"ada@example.org","phone":"5000000000"},"items":[{"productId":1,"productName":"Keyboard","unitPrice":5,"quantity":1}]}
                         """);
         mockMvc.perform(request)
                 .andExpect(status().isConflict())
@@ -62,7 +62,7 @@ class OrderControllerTest {
                         .contentType("application/json")
                         .content("""
                                 {
-                                  "items": [
+                                  "delivery":{"firstName":"Ada","lastName":"Test","city":"Ankara","district":"Çankaya","street":"Test Sokak No 1","postalCode":"06000","email":"ada@example.org","phone":"5000000000"},"items": [
                                     {
                                       "productId": 1,
                                       "productName": "Keyboard",

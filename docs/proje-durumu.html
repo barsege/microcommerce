@@ -61,11 +61,11 @@ li b{margin-bottom:3px}article{grid-template-columns:92px 1fr;gap:10px}
 <h2>Bir müşteri nasıl alışveriş yapıyor?</h2>
 <ol>
 <li><b>01 &nbsp; Ürün seçimi</b>Herkes ürünleri listeleyebilir ve ayrıntılarına bakabilir. Sepeti kullanmak için giriş gerekir.</li>
-<li><b>02 &nbsp; Sepet</b>Müşteri ürün ekler, adedi değiştirir veya ürün çıkarır. Sipariş verince sistem bir sipariş kaydı açar.</li>
+<li><b>02 &nbsp; Sepet</b>Müşteri ürün ekler, adedi değiştirir veya ürün çıkarır. Teslimat adresini girer ve toplamı onaylar.</li>
 <li><b>03 &nbsp; Stok kontrolü</b>Sistem ürünleri geçici olarak ayırır. Tüm ürünler ayrılabilirse ödeme işlemi başlar.</li>
 <li><b>04 &nbsp; Ödeme</b>Ödeme onaylanırsa stok düşer. Ödeme reddedilirse ayrılan ürünler yeniden satışa açılır.</li>
 </ol>
-<aside><strong>Sipariş oluşturulması, ödemenin tamamlandığı anlamına gelmez.</strong> Müşteri sonucu siparişler sayfasını yenileyerek görebilir. Mevcut ayarlarda iyzico’nun test ortamı ve deneme kartı kullanılıyor.</aside>
+<aside><strong>Sipariş oluşturulması, ödemenin tamamlandığı anlamına gelmez.</strong> Müşteri sonucu siparişler sayfasını yenileyerek görebilir. Kart bilgileri iyzico’nun kendi sayfasına girilir. Mağaza ödeme sonucunu doğruladıktan sonra sepeti günceller.</aside>
 <h2>Arka planda kim ne yapıyor?</h2>
 <section>
 <p><strong>Mağaza ekranı</strong> React ile hazırlanmış. Keycloak kullanıcının kimliğini doğrular. Mağazanın giriş noktası, kullanıcının yetkisini kontrol edip isteği ilgili bölüme iletir.</p>
@@ -99,11 +99,11 @@ li b{margin-bottom:3px}article{grid-template-columns:92px 1fr;gap:10px}
 </section>
 <h2>Sonraki adımlar</h2>
 <section>
-<p><strong>Alışverişi tamamlayalım.</strong> Müşteri için teslimat adresi ve iyzico ödeme ekranı ekleyelim. Siparişler sayfasında durumları otomatik güncelleyelim.</p>
+<p><strong>Teslimat ve ödeme ekranı eklendi.</strong> Yerel testte adres kaydedildi ve tutar 669,90 TL’den 690 TL’ye değişince yeniden onay istendi. Sırada iyzico test anahtarları ve HTTPS dönüş adresiyle gerçek ödeme formunu denemek var.</p>
 <p><strong>Yönetim ekranını işlevsel hâle getirelim.</strong> Şu anda bu ekranda yalnızca açıklama var. Önce ürün ekleme, fiyat değiştirme ve stok güncelleme işlemlerini ekleyelim.</p>
 <p><strong>Proje klasörünü sadeleştirelim.</strong> Git’in izlediği binlerce hazır kütüphane dosyası var. <code>.gitignore.txt</code> dosyasını <code>.gitignore</code> olarak düzeltip <code>node_modules</code> klasörünü sürüm takibinden çıkaralım.</p>
 </section>
-<footer>Yedi Java servisi, React, PostgreSQL, RabbitMQ ve Keycloak birlikte çalıştırıldı. iyzico kütüphanesinin isteklerini yerel bir HTTPS test sunucusu yanıtladı. iyzico’nun kendi test ortamına bağlanılmadı ve gerçek para çekilmedi.</footer>
+<footer>Yedi Java servisi, React, PostgreSQL, RabbitMQ ve Keycloak birlikte çalıştırıldı. Yeni teslimat ekranı yerel deneme ödemesiyle kontrol edildi. iyzico’nun kendi test ortamına bağlanılmadı ve gerçek para çekilmedi.</footer>
 </main>
 </body>
 </html>

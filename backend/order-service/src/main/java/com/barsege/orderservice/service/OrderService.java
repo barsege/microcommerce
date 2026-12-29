@@ -4,6 +4,7 @@ import com.barsege.orderservice.dto.request.CreateOrderItemRequest;
 import com.barsege.orderservice.dto.request.CreateOrderRequest;
 import com.barsege.orderservice.dto.response.OrderResponse;
 import com.barsege.orderservice.entity.Order;
+import com.barsege.orderservice.entity.DeliveryAddress;
 import com.barsege.orderservice.entity.OrderItem;
 import com.barsege.orderservice.event.OrderCreatedEvent;
 import com.barsege.orderservice.event.OrderCreatedItemEvent;
@@ -36,6 +37,7 @@ public class OrderService {
     public OrderResponse createOrder(String userId, CreateOrderRequest request) {
         Order order = Order.builder()
                 .userId(userId)
+                .delivery(request.delivery())
                 .build();
 
         var ids = request.items().stream().map(CreateOrderItemRequest::productId).collect(Collectors.toSet());
@@ -80,6 +82,13 @@ public class OrderService {
         orderEventPublisher.publishOrderCreated(event);
 
         return OrderMapper.toResponse(savedOrder);
+    }
+
+    public DeliveryAddress getDelivery(Long orderId, String userId) {
+        return orderRepository.findById(orderId)
+                .filter(order -> userId.equals(order.getUserId()))
+                .map(Order::getDelivery)
+                .orElseThrow(() -> new IllegalArgumentException("Delivery not found"));
     }
 
     public OrderResponse getOrderById(Long orderId) {

@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import com.barsege.paymentservice.provider.PaymentProvider;
 import com.barsege.paymentservice.repository.PaymentRepository;
-import lombok.RequiredArgsConstructor;
+import org.springframework.lang.Nullable;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -18,7 +18,6 @@ import java.time.LocalDateTime;
 
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class PaymentService {
 
@@ -26,11 +25,25 @@ public class PaymentService {
     private final PaymentNotification notification;
     private final PaymentProvider paymentProvider;
 
+    public PaymentService(PaymentRepository paymentRepository, PaymentNotification notification,
+                          @Nullable PaymentProvider paymentProvider) {
+        this.paymentRepository = paymentRepository;
+        this.notification = notification;
+        this.paymentProvider = paymentProvider;
+    }
+
     @Value("${payment.payment-method:MOCK}")
     private String paymentMethod;
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void processPayment(StockReservedEvent event) {
+        // Only the explicit mock profile has an immediate payment provider.
+        if (paymentProvider == null) {
+            paymentRepository.prepareCheckout(event.orderId(), event.userId(), event.totalAmount(),
+                    event.currencyCode(), event.items());
+            notification.sendPending(event.orderId());
+            return;
+        }
         int inserted = paymentRepository.claim(event.orderId(), event.userId(), event.totalAmount(),
                 event.currencyCode(), paymentProvider.providerType().name());
         if (inserted == 0) {

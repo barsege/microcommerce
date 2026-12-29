@@ -1,206 +1,142 @@
 package com.barsege.paymentservice.provider;
 
-import com.barsege.paymentservice.dto.PaymentRequest;
-import com.barsege.paymentservice.dto.PaymentResult;
+import com.barsege.paymentservice.entity.Payment;
 import com.iyzipay.Options;
 import com.iyzipay.model.Address;
 import com.iyzipay.model.BasketItem;
-import com.iyzipay.model.BasketItemType;
 import com.iyzipay.model.Buyer;
-import com.iyzipay.model.Currency;
-import com.iyzipay.model.Locale;
-import com.iyzipay.model.PaymentCard;
-import com.iyzipay.model.PaymentChannel;
-import com.iyzipay.model.PaymentGroup;
-import com.iyzipay.model.Status;
-import com.iyzipay.request.CreatePaymentRequest;
-import com.iyzipay.request.RetrievePaymentRequest;
-import jakarta.annotation.PostConstruct;
-import lombok.extern.slf4j.Slf4j;
+import com.iyzipay.model.CheckoutForm;
+import com.iyzipay.model.CheckoutFormInitialize;
+import com.iyzipay.request.CreateCheckoutFormInitializeRequest;
+import com.iyzipay.request.RetrieveCheckoutFormRequest;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.util.List;
 
 @Component
-@ConditionalOnProperty(name = "payment.provider", havingValue = "iyzico")
-@Slf4j
-public class IyzicoPaymentProvider implements PaymentProvider {
+public class IyzicoPaymentProvider {
+    private final Options options = new Options();
+    private final String callback;
+    private final boolean sandbox;
 
-    private final String apiKey;
-    private final String secretKey;
-    private final String baseUrl;
-    private final String testCardHolderName;
-    private final String testCardNumber;
-    private final String testCardExpireMonth;
-    private final String testCardExpireYear;
-    private final String testCardCvc;
+    public record Delivery(String firstName, String lastName, String email, String phone,
+                           String city, String district, String postalCode, String street) {}
+    public record Line(Long productId, String productName, BigDecimal totalPrice) {}
+    public record Session(String token, String url, long seconds) {}
+    public enum Outcome { PAID, DECLINED, UNCONFIRMED }
+    public record Result(Outcome outcome, String transactionId) {}
 
-    public IyzicoPaymentProvider(
-            @Value("${iyzico.api-key}") String apiKey,
-            @Value("${iyzico.secret-key}") String secretKey,
-            @Value("${iyzico.base-url}") String baseUrl,
-            @Value("${iyzico.test-card.holder-name}") String testCardHolderName,
-            @Value("${iyzico.test-card.number}") String testCardNumber,
-            @Value("${iyzico.test-card.expire-month}") String testCardExpireMonth,
-            @Value("${iyzico.test-card.expire-year}") String testCardExpireYear,
-            @Value("${iyzico.test-card.cvc}") String testCardCvc
-    ) {
-        this.apiKey = apiKey;
-        this.secretKey = secretKey;
-        this.baseUrl = baseUrl;
-        this.testCardHolderName = testCardHolderName;
-        this.testCardNumber = testCardNumber;
-        this.testCardExpireMonth = testCardExpireMonth;
-        this.testCardExpireYear = testCardExpireYear;
-        this.testCardCvc = testCardCvc;
+    public IyzicoPaymentProvider(@Value("${iyzico.api-key}") String key,
+                                 @Value("${iyzico.secret-key}") String secret,
+                                 @Value("${iyzico.base-url}") String base,
+                                 @Value("${iyzico.callback-url}") String callback) {
+        options.setApiKey(key);
+        options.setSecretKey(secret);
+        options.setBaseUrl(base);
+        this.callback = callback;
+        sandbox = base.equals("https://sandbox-api.iyzipay.com");
     }
 
-    @PostConstruct
-    void logProviderSelected() {
-        log.info("Payment provider selected: iyzico, baseUrl={}", baseUrl);
-    }
+    public boolean sandbox() { return sandbox; }
 
-    @Override
-    public PaymentResult pay(PaymentRequest request) {
+    public boolean configured() {
         try {
-            log.info("Iyzico payment request started. orderId={}, amount={}", request.orderId(), request.amount());
-
-            com.iyzipay.model.Payment payment = com.iyzipay.model.Payment.create(
-                    buildCreatePaymentRequest(request),
-                    buildOptions()
-            );
-
-            if (Status.SUCCESS.getValue().equals(payment.getStatus())
-                    && payment.getPaymentId() != null && Integer.valueOf(1).equals(payment.getFraudStatus())) {
-                return new PaymentResult(true, payment.getPaymentId(), null);
-            }
-            if (Status.FAILURE.getValue().equals(payment.getStatus())) {
-                return new PaymentResult(false, null, valueOrDefault(payment.getErrorMessage(), "Iyzico payment failed"));
-            }
-        } catch (Exception exception) {
-            log.warn("Payment response unavailable, checking original payment. orderId={}", request.orderId());
+            URI uri = URI.create(callback);
+            return !options.getApiKey().isBlank() && !options.getSecretKey().isBlank()
+                    && (sandbox || options.getBaseUrl().equals("https://api.iyzipay.com"))
+                    && "https".equals(uri.getScheme()) && uri.getHost() != null
+                    && uri.getUserInfo() == null && uri.getQuery() == null && uri.getFragment() == null
+                    && uri.getPath().endsWith("/iyzico/callback");
+        } catch (IllegalArgumentException invalid) {
+            return false;
         }
-        return verifyPayment(request);
     }
 
-    private PaymentResult verifyPayment(PaymentRequest request) {
-        String orderId = request.orderId().toString();
-        var lookup = new RetrievePaymentRequest();
-        lookup.setPaymentConversationId(orderId);
-        lookup.setConversationId(orderId);
-        var payment = com.iyzipay.model.Payment.retrieve(lookup, buildOptions());
-        if (Status.SUCCESS.getValue().equals(payment.getStatus())
-                && "SUCCESS".equals(payment.getPaymentStatus())
-                && Integer.valueOf(1).equals(payment.getFraudStatus())
-                && orderId.equals(payment.getBasketId())
-                && request.currency().equals(payment.getCurrency())
-                && payment.getPaidPrice() != null && request.amount().compareTo(payment.getPaidPrice()) == 0
-                && payment.getPaymentId() != null) {
-            return new PaymentResult(true, payment.getPaymentId(), null);
-        }
-        throw new IllegalStateException("Payment could not be verified");
-    }
+    public Session initialize(Payment payment, Delivery delivery, List<Line> lines, String identity, String ip) {
+        if (!configured()) throw new IllegalStateException("Checkout configuration missing");
+        String order = payment.getOrderId().toString();
+        var request = new CreateCheckoutFormInitializeRequest();
+        request.setLocale("tr");
+        request.setConversationId(order);
+        request.setBasketId(order);
+        request.setPrice(payment.getAmount());
+        request.setPaidPrice(payment.getAmount());
+        request.setCurrency(payment.getCurrency().getCurrencyCode());
+        request.setPaymentGroup("PRODUCT");
+        request.setEnabledInstallments(List.of(1));
+        request.setCallbackUrl(callback);
 
-    private Options buildOptions() {
-        Options options = new Options();
-        options.setApiKey(apiKey);
-        options.setSecretKey(secretKey);
-        options.setBaseUrl(baseUrl);
-        return options;
-    }
-
-    private CreatePaymentRequest buildCreatePaymentRequest(PaymentRequest paymentRequest) {
-        BigDecimal amount = paymentRequest.amount();
-        String orderId = String.valueOf(paymentRequest.orderId());
-
-        CreatePaymentRequest request = new CreatePaymentRequest();
-        request.setLocale(Locale.TR.getValue());
-        request.setConversationId(orderId);
-        request.setPrice(amount);
-        request.setPaidPrice(amount);
-        request.setCurrency(resolveCurrency(paymentRequest.currency()));
-        request.setInstallment(1);
-        request.setBasketId(orderId);
-        request.setPaymentChannel(PaymentChannel.WEB.name());
-        request.setPaymentGroup(PaymentGroup.PRODUCT.name());
-        request.setPaymentCard(buildPaymentCard(paymentRequest));
-        request.setBuyer(buildBuyer(paymentRequest));
-        request.setBillingAddress(buildAddress());
-        request.setShippingAddress(buildAddress());
-        request.setBasketItems(List.of(buildBasketItem(orderId, amount)));
-        return request;
-    }
-
-    private PaymentCard buildPaymentCard(PaymentRequest request) {
-        PaymentCard paymentCard = new PaymentCard();
-        paymentCard.setCardHolderName(valueOrDefault(request.cardHolderName(), testCardHolderName));
-        paymentCard.setCardNumber(valueOrDefault(request.cardNumber(), testCardNumber));
-        paymentCard.setExpireMonth(valueOrDefault(request.expireMonth(), testCardExpireMonth));
-        paymentCard.setExpireYear(valueOrDefault(request.expireYear(), testCardExpireYear));
-        paymentCard.setCvc(valueOrDefault(request.cvc(), testCardCvc));
-        paymentCard.setRegisterCard(0);
-        return paymentCard;
-    }
-
-    private Buyer buildBuyer(PaymentRequest request) {
-        String userId = valueOrDefault(request.userId(), "guest");
-
-        Buyer buyer = new Buyer();
-        buyer.setId(userId);
-        buyer.setName("Mini");
-        buyer.setSurname("Commerce");
-        buyer.setGsmNumber("+905350000000");
-        buyer.setEmail(userId + "@example.com");
-        buyer.setIdentityNumber("74300864791");
-        buyer.setLastLoginDate("2026-01-01 12:00:00");
-        buyer.setRegistrationDate("2026-01-01 12:00:00");
-        buyer.setRegistrationAddress("Demo Address");
-        buyer.setIp("127.0.0.1");
-        buyer.setCity("Istanbul");
+        String street = delivery.street() + ", " + delivery.district();
+        var buyer = new Buyer();
+        buyer.setId(payment.getUserId());
+        buyer.setName(delivery.firstName());
+        buyer.setSurname(delivery.lastName());
+        buyer.setEmail(delivery.email());
+        buyer.setGsmNumber("+90" + delivery.phone());
+        buyer.setIdentityNumber(identity);
+        buyer.setIp(ip);
+        buyer.setRegistrationAddress(street);
+        buyer.setCity(delivery.city());
         buyer.setCountry("Turkey");
-        buyer.setZipCode("34000");
-        return buyer;
-    }
+        buyer.setZipCode(delivery.postalCode());
+        request.setBuyer(buyer);
 
-    private Address buildAddress() {
-        Address address = new Address();
-        address.setContactName("Mini Commerce");
-        address.setCity("Istanbul");
+        var address = new Address();
+        address.setContactName(delivery.firstName() + " " + delivery.lastName());
+        address.setAddress(street);
+        address.setCity(delivery.city());
         address.setCountry("Turkey");
-        address.setAddress("Demo Address");
-        address.setZipCode("34000");
-        return address;
-    }
+        address.setZipCode(delivery.postalCode());
+        request.setShippingAddress(address);
+        request.setBillingAddress(address);
+        request.setBasketItems(lines.stream().map(line -> {
+            var item = new BasketItem();
+            item.setId(line.productId().toString());
+            item.setName(line.productName());
+            item.setCategory1("Genel");
+            item.setItemType("PHYSICAL");
+            item.setPrice(line.totalPrice());
+            return item;
+        }).toList());
 
-    private BasketItem buildBasketItem(String orderId, BigDecimal amount) {
-        BasketItem basketItem = new BasketItem();
-        basketItem.setId("ORDER-" + orderId);
-        basketItem.setName("Mini Commerce Order");
-        basketItem.setCategory1("General");
-        basketItem.setItemType(BasketItemType.PHYSICAL.name());
-        basketItem.setPrice(amount);
-        return basketItem;
-    }
-
-    private String resolveCurrency(String currency) {
-        if (Currency.USD.name().equalsIgnoreCase(currency)) {
-            return Currency.USD.name();
+        var response = CheckoutFormInitialize.create(request, options);
+        if (!"success".equals(response.getStatus()) || !order.equals(response.getConversationId())
+                || response.getToken() == null || response.getToken().isBlank()
+                || !response.verifySignature(options.getSecretKey())) {
+            throw new IllegalStateException("Checkout could not be initialized");
         }
-        if (Currency.EUR.name().equalsIgnoreCase(currency)) {
-            return Currency.EUR.name();
+        URI page = URI.create(response.getPaymentPageUrl());
+        String host = sandbox ? "sandbox-cpp.iyzipay.com" : "cpp.iyzipay.com";
+        if (!"https".equals(page.getScheme()) || !host.equals(page.getHost()) || page.getUserInfo() != null) {
+            throw new IllegalStateException("Unexpected checkout address");
         }
-        return Currency.TRY.name();
+        Long ttl = response.getTokenExpireTime();
+        return new Session(response.getToken(), page.toString(), ttl != null && ttl > 0 ? ttl : 1800);
     }
 
-    private String valueOrDefault(String value, String defaultValue) {
-        return value == null || value.isBlank() ? defaultValue : value;
-    }
-
-    @Override
-    public com.barsege.paymentservice.entity.PaymentProvider providerType() {
-        return com.barsege.paymentservice.entity.PaymentProvider.IYZICO;
+    public Result retrieve(Payment payment) {
+        var request = new RetrieveCheckoutFormRequest();
+        String order = payment.getOrderId().toString();
+        request.setLocale("tr");
+        request.setConversationId(order);
+        request.setToken(payment.getCheckoutToken());
+        var response = CheckoutForm.retrieve(request, options);
+        var unknown = new Result(Outcome.UNCONFIRMED, null);
+        if (!payment.getCheckoutToken().equals(response.getToken())
+                || !order.equals(response.getConversationId()) || !order.equals(response.getBasketId())
+                || !payment.getCurrency().getCurrencyCode().equals(response.getCurrency())
+                || response.getPrice() == null || payment.getAmount().compareTo(response.getPrice()) != 0
+                || !response.verifySignature(options.getSecretKey())) return unknown;
+        if ("FAILURE".equals(response.getPaymentStatus())) return new Result(Outcome.DECLINED, null);
+        if ("success".equals(response.getStatus()) && "SUCCESS".equals(response.getPaymentStatus())
+                && Integer.valueOf(1).equals(response.getFraudStatus())
+                && response.getPaymentId() != null && !response.getPaymentId().isBlank()
+                && response.getPaidPrice() != null && payment.getAmount().compareTo(response.getPaidPrice()) == 0) {
+            return new Result(Outcome.PAID, response.getPaymentId());
+        }
+        return unknown;
     }
 }
