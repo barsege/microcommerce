@@ -16,8 +16,8 @@ export function createOrderFromCart(cart, quote, delivery) {
   });
 }
 
-export function getOrdersByUser() {
-  return apiClient("/api/orders");
+export function getOrdersByUser(signal) {
+  return apiClient("/api/orders", { signal });
 }
 
 export function getOrder(orderId) {
