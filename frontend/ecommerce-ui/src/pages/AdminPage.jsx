@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { createProduct, getProducts, updateProduct } from "../api/productApi.js";
+import ProductImage from "../components/ProductImage.jsx";
+import { formatCurrency } from "../utils/formatters.js";
 
 function PriceInput({ value }) {
   return <input name="price" type="number" min="0.01" max="9999999999.99" step="0.01" defaultValue={value} required />;
@@ -9,7 +12,7 @@ function StockInput({ value }) {
   return <input name="stock" type="number" min="0" max="2147483647" step="1" defaultValue={value} required />;
 }
 
-function CreateProductForm({ onCreated }) {
+function CreateProductForm({ onCreated, created }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -38,18 +41,19 @@ function CreateProductForm({ onCreated }) {
   }
 
   return (
-    <form onSubmit={submit} className="content-panel">
-      <h2>Ürün ekle</h2>
+    <form onSubmit={submit} className="content-panel shopping-card admin-create" aria-labelledby="admin-create-title">
+      <h2 id="admin-create-title">Ürün ekle</h2>
       <fieldset disabled={busy} className="admin-fields">
-        <label>Ürün adı<input name="name" maxLength={255} required /></label>
-        <label>Kategori<input name="category" maxLength={255} /></label>
+        <label className="admin-wide">Ürün adı<input name="name" maxLength={255} required /></label>
+        <label className="admin-wide">Kategori<input name="category" maxLength={255} /></label>
         <label>Fiyat (TL)<PriceInput /></label>
         <label>Toplam stok<StockInput /></label>
-        <label>Açıklama<textarea name="description" maxLength={1000} rows={2} /></label>
-        <label>Görsel adresi<input name="imageUrl" type="url" maxLength={255} /></label>
-        <button type="submit">{busy ? "Ekleniyor…" : "Ürünü ekle"}</button>
+        <label className="admin-wide">Açıklama<textarea name="description" maxLength={1000} rows={3} /></label>
+        <label className="admin-wide">Görsel adresi<input name="imageUrl" type="url" maxLength={255} placeholder="https://" /></label>
+        <button className="primary-button admin-wide" type="submit">{busy ? "Ekleniyor…" : "Ürünü ekle"}</button>
       </fieldset>
       {error && <p role="alert" className="state-box error-box">{error}</p>}
+      {created && !error && <p role="status" className="state-box success-box">{created}</p>}
     </form>
   );
 }
@@ -88,17 +92,38 @@ function ProductEditor({ product, onSaved }) {
   }
 
   return (
-    <form onSubmit={submit} className="admin-product">
-      <h3>{product.name}</h3>
-      <p className="muted">Satılabilir {product.availableStock} · Ayrılmış {product.reservedStock}</p>
-      <fieldset key={`${product.price}/${product.stock}`} disabled={busy} className="admin-fields">
-        <label>Fiyat (TL)<PriceInput value={product.price} /></label>
-        <label>Toplam stok<StockInput value={product.stock} /></label>
-        <button type="submit">{busy ? "Kaydediliyor…" : "Kaydet"}</button>
-      </fieldset>
-      {error && <p role="alert" className="state-box error-box">{error}</p>}
-      {message && <p role="status" className="state-box success-box">{message}</p>}
-    </form>
+    <details className="admin-product">
+      <summary className="admin-product-summary">
+        <span className="admin-product-identity">
+          <span aria-hidden="true" className="admin-thumb">
+            <ProductImage product={product} className="admin-product-image" />
+          </span>
+          <span>
+            <strong>{product.name}</strong>
+            <span className="shopping-secondary">{product.category || "Genel"}</span>
+          </span>
+        </span>
+        <span className="admin-product-current">
+          <strong>{formatCurrency(product.price)}</strong>
+          <span className="shopping-secondary">Satılabilir {product.availableStock} adet</span>
+        </span>
+        <span className="admin-edit-label">
+          <span className="admin-edit-closed">Düzenle</span>
+          <span className="admin-edit-open">Kapat</span>
+          <span className="admin-toggle-arrow" aria-hidden="true">⌄</span>
+        </span>
+      </summary>
+      <form onSubmit={submit} className="admin-product-editor" aria-label={`${product.name} fiyat ve stok güncellemesi`}>
+        <p className="shopping-secondary">Toplam {product.stock} adet · Siparişlere ayrılan {product.reservedStock} adet</p>
+        <fieldset key={`${product.price}/${product.stock}`} disabled={busy} className="admin-fields">
+          <label>Fiyat (TL)<PriceInput value={product.price} /></label>
+          <label>Toplam stok<StockInput value={product.stock} /></label>
+          <button className="primary-button" type="submit">{busy ? "Kaydediliyor…" : "Kaydet"}</button>
+        </fieldset>
+        {error && <p role="alert" className="state-box error-box">{error}</p>}
+        {message && <p role="status" className="state-box success-box">{message}</p>}
+      </form>
+    </details>
   );
 }
 
@@ -137,29 +162,31 @@ function AdminPage() {
   }
 
   return (
-    <section className="admin-page">
-      <h1>Ürün yönetimi</h1>
-      <CreateProductForm onCreated={handleCreated} />
-      {created && <p role="status" className="state-box success-box">{created}</p>}
-      <div className="content-panel">
-        <div className="admin-list-heading">
-          <h2>Fiyat ve stok</h2>
-          <button type="button" className="secondary-button small" onClick={refresh}>Listeyi yenile</button>
-        </div>
-        <p className="muted">Toplam stok, bekleyen siparişlere ayrılmış adetleri de içerir.</p>
-        {error && <p role="alert" className="state-box error-box">{error}</p>}
-        {!catalog && !error && <p role="status">Ürünler yükleniyor…</p>}
-        {catalog?.empty && <p>Henüz ürün yok.</p>}
-        {catalog?.content.map(product =>
-          <ProductEditor key={product.id} product={product} onSaved={handleSaved} />
-        )}
-        {catalog?.totalPages > 1 && (
-          <nav className="pagination" aria-label="Ürün sayfaları">
-            <button type="button" disabled={catalog.first} onClick={() => setPage(page - 1)}>Önceki</button>
-            <span>{page + 1} / {catalog.totalPages}</span>
-            <button type="button" disabled={catalog.last} onClick={() => setPage(page + 1)}>Sonraki</button>
-          </nav>
-        )}
+    <section className="shopping-page admin-page">
+      <Link className="shopping-back" to="/products">← Mağazaya dön</Link>
+      <div className="shopping-heading"><h1>Ürün yönetimi</h1></div>
+      <div className="admin-layout">
+        <CreateProductForm onCreated={handleCreated} created={created} />
+        <section className="content-panel shopping-card admin-catalog" aria-labelledby="admin-catalog-title">
+          <div className="shopping-card-heading">
+            <h2 id="admin-catalog-title">Fiyat ve stok</h2>
+            <button type="button" className="secondary-button small" onClick={refresh}>Listeyi yenile</button>
+          </div>
+          <p className="shopping-secondary">Toplam stok, bekleyen siparişlere ayrılan adetleri de içerir.</p>
+          {error && <p role="alert" className="state-box error-box">{error}</p>}
+          {!catalog && !error && <p role="status">Ürünler yükleniyor…</p>}
+          {catalog?.empty && <p>Henüz ürün yok.</p>}
+          {catalog?.content.length > 0 && <div className="admin-products">
+            {catalog.content.map(product => <ProductEditor key={product.id} product={product} onSaved={handleSaved} />)}
+          </div>}
+          {catalog?.totalPages > 1 && (
+            <nav className="pagination" aria-label="Ürün sayfaları">
+              <button type="button" className="secondary-button" disabled={catalog.first} onClick={() => setPage(page - 1)}>Önceki</button>
+              <span>{page + 1} / {catalog.totalPages}</span>
+              <button type="button" className="secondary-button" disabled={catalog.last} onClick={() => setPage(page + 1)}>Sonraki</button>
+            </nav>
+          )}
+        </section>
       </div>
     </section>
   );

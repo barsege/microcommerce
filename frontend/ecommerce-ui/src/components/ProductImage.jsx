@@ -13,7 +13,7 @@ export default function ProductImage({ product, className, eager = false }) {
 
   if (demoPosition) {
     return (
-      <div
+      <span
         className={`${className} demo-product-image`}
         style={{ backgroundPosition: demoPosition }}
         role="img"
@@ -23,10 +23,10 @@ export default function ProductImage({ product, className, eager = false }) {
   }
 
   return (
-    <div className={className}>
+    <span className={className}>
       {product.imageUrl
         ? <img src={product.imageUrl} alt={product.name} loading={eager ? "eager" : "lazy"} />
         : <span>{product.category || "Ürün"}</span>}
-    </div>
+    </span>
   );
 }

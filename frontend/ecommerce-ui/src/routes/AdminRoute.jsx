@@ -6,17 +6,17 @@ function AdminRoute({ children }) {
   const { isAdmin, isAuthenticated, isLoading, login } = useAuth();
 
   if (isLoading) {
-    return <LoadingState text="Checking permissions..." />;
+    return <LoadingState text="Yetkiler kontrol ediliyor…" />;
   }
 
   if (!isAuthenticated) {
     return (
-      <section>
-        <div className="content-panel auth-required">
-          <h1>Lütfen giriş yapın</h1>
-          <p className="muted">Admin panelini görüntülemek için giriş yapmanız gerekir.</p>
+      <section className="shopping-page">
+        <div className="content-panel shopping-empty">
+          <h1>Ürün yönetimi</h1>
+          <p>Yönetim panelini açmak için giriş yapın.</p>
           <button className="primary-button" type="button" onClick={login}>
-            Login
+            Giriş yap
           </button>
         </div>
       </section>
@@ -25,10 +25,10 @@ function AdminRoute({ children }) {
 
   if (!isAdmin) {
     return (
-      <section>
-        <div className="content-panel auth-required">
-          <h1>Bu sayfaya erişim yetkiniz yok.</h1>
-          <p className="muted">Bu alan sadece ADMIN rolüne sahip kullanıcılar içindir.</p>
+      <section className="shopping-page">
+        <div className="content-panel shopping-empty">
+          <h1>Ürün yönetimi</h1>
+          <p>Bu sayfaya yalnızca yöneticiler erişebilir.</p>
           <Link className="secondary-button" to="/products">
             Ana sayfaya dön
           </Link>

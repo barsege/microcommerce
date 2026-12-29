@@ -482,13 +482,6 @@ textarea {
   font-weight: 800;
 }
 
-.auth-required {
-  display: grid;
-  gap: 12px;
-  justify-items: start;
-  max-width: 520px;
-}
-
 .login-prompt-actions {
   align-items: flex-start;
   display: grid;
@@ -497,58 +490,12 @@ textarea {
   margin-top: 12px;
 }
 
-.admin-actions,
-.admin-page {
-  margin-top: 22px;
-}
-
 .admin-actions {
-  background: #f8fafc;
-  border: 1px solid #dfe4ea;
+  margin-top: 22px;
+  background: #eeeee5;
+  border: 1px solid var(--line);
   border-radius: 8px;
   padding: 16px;
-}
-
-.admin-page {
-  display: grid;
-  gap: 16px;
-}
-
-.admin-fields {
-  border: 0;
-  padding: 0;
-  margin: 0;
-  min-width: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
-  gap: 12px;
-  align-items: end;
-}
-
-.admin-fields label, .admin-fields label input, .admin-fields label textarea {
-  display: block;
-  width: 100%;
-}
-
-.admin-fields label input, .admin-fields label textarea {
-  margin-top: 4px;
-}
-
-.admin-fields button {
-  justify-self: start;
-}
-
-.admin-list-heading {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.admin-product {
-  padding: 14px 0;
-  border-top: 1px solid #dfe4ea;
 }
 
 @media (max-width: 760px) {
