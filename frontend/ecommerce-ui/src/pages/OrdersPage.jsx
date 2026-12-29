@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import ErrorState from "../components/ErrorState.jsx";
 import LoadingState from "../components/LoadingState.jsx";
 import { getOrdersByUser } from "../api/orderApi.js";
@@ -16,6 +17,45 @@ const statusLabels = {
   PAYMENT_FAILED: "Ödeme başarısız",
   CANCELLED: "İptal edildi"
 };
+
+const failedStatuses = new Set(["STOCK_RESERVATION_FAILED", "PAYMENT_FAILED", "CANCELLED"]);
+
+function OrderCard({ order }) {
+  const stateStyle = order.status === "PAID" ? "paid" : failedStatuses.has(order.status) ? "failed" : "pending";
+
+  return (
+    <article className="content-panel order-card">
+      <div className="order-card-heading">
+        <h2>Sipariş #{order.orderId}</h2>
+        <span className={`order-status ${stateStyle}`} role="status">
+          {statusLabels[order.status] ?? order.status}
+        </span>
+      </div>
+      <div className="shopping-card order-card-body">
+        {order.status === "STOCK_RESERVATION_FAILED" && (
+          <div className="payment-alert">
+            {order.stockFailureReason || "Sepetteki ürünlerden biri için yeterli stok yok."} Ödeme başlatılmadı.
+          </div>
+        )}
+        <ul className="shopping-lines order-lines">
+          {order.items.map((item) => (
+            <li className="order-item" key={item.id}>
+              <div>
+                <strong>{item.productName}</strong>
+                <span className="shopping-secondary">{item.quantity} adet × {formatCurrency(item.unitPrice)}</span>
+              </div>
+              <strong className="line-amount">{formatCurrency(item.totalPrice)}</strong>
+            </li>
+          ))}
+        </ul>
+        <div className="summary-total">
+          <span>Sipariş toplamı</span>
+          <strong>{formatCurrency(order.totalAmount)}</strong>
+        </div>
+      </div>
+    </article>
+  );
+}
 
 function OrderList() {
   const [orders, setOrders] = useState(null);
@@ -67,11 +107,10 @@ function OrderList() {
   }, []);
 
   return (
-    <section>
-      <div className="page-heading">
-        <div>
-          <h1>Siparişlerim</h1>
-        </div>
+    <section className="shopping-page">
+      <Link className="shopping-back" to="/products">← Mağazaya dön</Link>
+      <div className="shopping-heading">
+        <h1>Siparişlerim</h1>
         <button className="secondary-button" type="button" onClick={() => refresh.current?.()} disabled={loading}>
           Yenile
         </button>
@@ -82,33 +121,11 @@ function OrderList() {
 
       {orders && (
         <div className="orders-list">
-          {orders.length === 0 && <div className="content-panel muted">Henüz siparişiniz yok.</div>}
-          {orders.map((order) => (
-            <article className="content-panel" key={order.orderId}>
-              <div className="order-header">
-                <div>
-                  <p className="eyebrow">Sipariş #{order.orderId}</p>
-                  <h2 aria-live="polite">{statusLabels[order.status] ?? order.status}</h2>
-                  {order.status === "STOCK_RESERVATION_FAILED" && (
-                    <>
-                      <p>{order.stockFailureReason || "Sepetteki ürünlerden biri için yeterli stok yok."}</p>
-                      <p className="muted">Ödeme başlatılmadı.</p>
-                    </>
-                  )}
-                </div>
-                <strong>{formatCurrency(order.totalAmount)}</strong>
-              </div>
-              <div className="table-list compact">
-                {order.items.map((item) => (
-                  <div className="order-item" key={item.id}>
-                    <span>{item.productName}</span>
-                    <span>{item.quantity} x {formatCurrency(item.unitPrice)}</span>
-                    <strong>{formatCurrency(item.totalPrice)}</strong>
-                  </div>
-                ))}
-              </div>
-            </article>
-          ))}
+          {orders.length === 0 && <div className="content-panel shopping-empty">
+            <h2>Henüz siparişiniz yok</h2>
+            <Link className="primary-button" to="/products">Ürünleri keşfet</Link>
+          </div>}
+          {orders.map(order => <OrderCard key={order.orderId} order={order} />)}
         </div>
       )}
     </section>
@@ -121,10 +138,10 @@ export default function OrdersPage() {
 
   if (!isAuthenticated) {
     return (
-      <section>
-        <div className="content-panel auth-required">
-          <h1>Lütfen giriş yapın</h1>
-          <p className="muted">Siparişlerinizi görüntülemek için Keycloak ile giriş yapmanız gerekir.</p>
+      <section className="shopping-page">
+        <div className="content-panel shopping-empty">
+          <h1>Siparişlerim</h1>
+          <p>Siparişlerinizi görmek için giriş yapın.</p>
           <button className="primary-button" type="button" onClick={login}>Giriş yap</button>
         </div>
       </section>

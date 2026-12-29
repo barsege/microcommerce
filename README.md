@@ -87,7 +87,7 @@ Mevcut authorization kuralları:
 
 ### Ürün yönetimi
 
-Keycloak'ta `microcommerce` realm'inde kullanıcıya `ADMIN` rolünü ver. Kullanıcı yeniden giriş yaptığında **Admin Panel** bağlantısından ürün ekleyebilir ve mevcut ürünlerin fiyatını veya toplam stoğunu değiştirebilir.
+Keycloak'ta `microcommerce` realm'inde kullanıcıya `ADMIN` rolünü ver. Kullanıcı yeniden giriş yaptığında **Yönetim** bağlantısından ürün ekleyebilir ve mevcut ürünlerin fiyatını veya toplam stoğunu değiştirebilir.
 
 Güncelleme isteğinde yalnızca değişen alanları gönder. Fiyat için `{"price":149.90}`, stok için `{"stock":12,"expectedStock":10}` gönderilebilir. `expectedStock` ekranda son görülen toplam adettir. Bu değer değişmişse veya istenen toplam adet bekleyen siparişlere ayrılan adetten düşükse API `409 Conflict` döner.
 
@@ -259,6 +259,15 @@ API Gateway base URL:
 
 ```text
 http://localhost:8080
+```
+
+### Yerel örnek katalog
+
+Ürün servisi tabloları oluşturduktan sonra, proje kök dizininden aşağıdaki komutları çalıştırarak varsayılan yerel Docker veritabanına dört örnek ürün ekleyebilirsin. Komutlar aynı isimdeki ürünleri tekrar eklemez.
+
+```powershell
+docker cp infrastructure/postgres/demo-products.sql microcommerce-postgres:/tmp/demo-products.sql
+docker exec microcommerce-postgres psql -U postgres -d product_db -v ON_ERROR_STOP=1 -f /tmp/demo-products.sql
 ```
 
 ## Swagger URLs

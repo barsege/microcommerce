@@ -6,37 +6,39 @@ function Header() {
 
   return (
     <header className="site-header">
-      <NavLink to="/products" className="brand">MicroCommerce</NavLink>
-      <nav className="main-nav">
-        <NavLink to="/products">Products</NavLink>
-        <NavLink to="/cart">Cart</NavLink>
-        <NavLink to="/orders">Orders</NavLink>
-        {isAuthenticated && isAdmin && <NavLink to="/admin">Admin Panel</NavLink>}
+      <NavLink to="/products" className="brand">
+        <span className="brand-icon" aria-hidden="true">M</span>MicroCommerce
+      </NavLink>
+      <nav className="main-nav" aria-label="Mağaza">
+        <NavLink to="/products">Ürünler</NavLink>
+        <NavLink to="/cart">Sepet</NavLink>
+        <NavLink to="/orders">Siparişler</NavLink>
+        {isAuthenticated && isAdmin && <NavLink to="/admin">Yönetim</NavLink>}
       </nav>
       {!isLoading && !isAuthenticated && (
         <div className="user-actions">
           <button className="ghost-button" type="button" onClick={register}>
-            Register
+            Kayıt ol
           </button>
           <button className="primary-button" type="button" onClick={login}>
-            Login
+            Giriş yap
           </button>
         </div>
       )}
       {!isLoading && isAuthenticated && (
         <div className="user-actions">
-          <span className="username">{username || "User"}</span>
+          <span className="username">{username || "Kullanıcı"}</span>
           <button className="ghost-button" type="button" onClick={goToAccount}>
             Hesabım
           </button>
           <button className="ghost-button" type="button" onClick={logout}>
-            Logout
+            Çıkış yap
           </button>
         </div>
       )}
       {isLoading && (
         <button className="ghost-button" type="button" disabled>
-          Loading...
+          Oturum kontrol ediliyor…
         </button>
       )}
     </header>

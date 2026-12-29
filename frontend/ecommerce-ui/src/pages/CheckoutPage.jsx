@@ -5,6 +5,8 @@ import { apiClient } from "../api/apiClient.js";
 import { getCart } from "../api/cartApi.js";
 import { createOrderFromCart, getOrder } from "../api/orderApi.js";
 import { formatCurrency } from "../utils/formatters.js";
+import LoadingState from "../components/LoadingState.jsx";
+import ErrorState from "../components/ErrorState.jsx";
 
 const fields = [
   ["firstName", "Ad", "given-name", 60],
@@ -15,6 +17,16 @@ const fields = [
   ["district", "İlçe", "address-level2", 64],
   ["postalCode", "Posta kodu", "postal-code", 5, "text", "[0-9]{5}"]
 ];
+
+function CheckoutLayout({ children }) {
+  return (
+    <section className="shopping-page checkout">
+      <Link to="/cart" className="shopping-back">← Sepete dön</Link>
+      <div className="shopping-heading"><h1>Teslimat ve ödeme</h1></div>
+      {children}
+    </section>
+  );
+}
 
 export default function CheckoutPage() {
   const { isAuthenticated, isLoading, login } = useAuth();
@@ -100,19 +112,38 @@ export default function CheckoutPage() {
     }
   }
 
-  if (isLoading) return <p>Oturum kontrol ediliyor…</p>;
-  if (!isAuthenticated) return <button className="primary-button" onClick={login}>Devam etmek için giriş yapın</button>;
-  if (!cart) return <p role="status">{error || "Sepetiniz hazırlanıyor…"}</p>;
+  if (isLoading) return <CheckoutLayout><LoadingState text="Oturum kontrol ediliyor…" /></CheckoutLayout>;
+
+  if (!isAuthenticated) return (
+    <CheckoutLayout>
+      <div className="content-panel shopping-empty">
+        <p>Ödemeye devam etmek için giriş yapın.</p>
+        <button type="button" className="primary-button" onClick={login}>Giriş yap</button>
+      </div>
+    </CheckoutLayout>
+  );
+
+  if (!cart) return (
+    <CheckoutLayout>
+      {error ? <ErrorState message={error} /> : <LoadingState text="Sepetiniz hazırlanıyor…" />}
+    </CheckoutLayout>
+  );
+
   const summary = pending ?? quote ?? cart;
-  if (!summary.items.length) return <p>Sepetiniz boş. <Link to="/products">Ürünlere dön</Link></p>;
+  if (!summary.items.length) return (
+    <CheckoutLayout>
+      <div className="content-panel shopping-empty">
+        <h2>Sepetiniz boş</h2>
+        <Link to="/products" className="primary-button">Ürünleri keşfet</Link>
+      </div>
+    </CheckoutLayout>
+  );
 
   return (
-    <section className="checkout">
-      <Link to="/cart" className="back-cart">← Sepete dön</Link>
-      <h1>Teslimat ve ödeme</h1>
-      <form onSubmit={submit}>
-        <div>
-          {!pending && <fieldset disabled={busy} className="content-panel">
+    <CheckoutLayout>
+      <form className="shopping-layout" onSubmit={submit}>
+        <div className="checkout-details">
+          {!pending && <fieldset disabled={busy} className="content-panel shopping-card delivery-card">
             <legend>Teslimat adresi</legend>
             <div className="address-fields">
               {fields.map(([name, label, autoComplete, maxLength, type, pattern, placeholder]) =>
@@ -127,37 +158,39 @@ export default function CheckoutPage() {
                   maxLength={400} placeholder="Mahalle, cadde veya sokak, bina ve daire numarası" />
               </label>
             </div>
-            <p>Fatura için de bu adres kullanılacak.</p>
+            <p className="shopping-secondary">Fatura için de bu adres kullanılacak.</p>
           </fieldset>}
-          <div className="content-panel pay-panel">
+          <div className="content-panel shopping-card pay-panel">
             <h2>{config.mock ? "Deneme ödemesi" : "iyzico ile ödeme"}</h2>
             {pending && <p>#{pending.orderId} numaralı siparişinize devam ediyorsunuz.</p>}
-            <p>{config.mock ? "Yerel test modu açık. Gerçek ücret alınmaz." :
+            <p className="shopping-secondary">{config.mock ? "Yerel test modu açık. Gerçek ücret alınmaz." :
               "Kart bilgilerinizi iyzico’nun ödeme sayfasında gireceksiniz. Ödeme sonrası mağazaya döneceksiniz."}</p>
-            {config.sandbox && !config.mock && <p className="test-note">Test ortamı · Yalnızca test bilgileri kullanın.</p>}
+            {config.sandbox && !config.mock && <p className="payment-mode">Test ortamı · Yalnızca test bilgileri kullanın.</p>}
             {!config.mock && config.enabled && (!pending || identityNeeded) && <label>T.C. kimlik numarası
               <input name="identityNumber" required inputMode="numeric" pattern="[0-9]{11}" maxLength={11}
                 autoComplete="off" placeholder="11 haneli numara" />
-              <small>iyzico ödeme formunu açmak için kullanılır. Mağazada kaydedilmez.</small>
+              <small className="shopping-secondary">iyzico ödeme formunu açmak için kullanılır. Mağazada kaydedilmez.</small>
             </label>}
           </div>
         </div>
-        <aside className="content-panel">
-          <h2>Sipariş özeti</h2>
-          {summary.items.map(item => <div className="checkout-line" key={item.productId}>
-            <span>{item.productName}<small>{item.quantity} adet × {formatCurrency(item.unitPrice)}</small></span>
-            <strong>{formatCurrency(item.totalPrice)}</strong>
-          </div>)}
-          {quote && <p role="alert">Fiyat değişti. Önceki toplam {formatCurrency(cart.totalAmount)}. Lütfen yeni tutarı onaylayın.</p>}
-          <div className="checkout-line grand"><span>Toplam</span><strong>{formatCurrency(summary.totalAmount)}</strong></div>
-          {!config.enabled && <p role="alert">Ödeme hizmeti henüz yapılandırılmadı. Sipariş oluşturulmadı.</p>}
-          {error && <p role="alert">{error}</p>}
-          <button type="submit" className="primary-button" disabled={busy || !config.enabled}>
+        <aside className="content-panel shopping-card shopping-summary" aria-labelledby="checkout-summary-title">
+          <h2 id="checkout-summary-title">Sipariş özeti</h2>
+          <ul className="shopping-lines checkout-lines">
+            {summary.items.map(item => <li className="checkout-line" key={item.productId}>
+              <div>{item.productName}<small className="shopping-secondary">{item.quantity} adet × {formatCurrency(item.unitPrice)}</small></div>
+              <strong className="line-amount">{formatCurrency(item.totalPrice)}</strong>
+            </li>)}
+          </ul>
+          {quote && <p className="payment-alert" role="alert">Fiyat değişti. Önceki toplam {formatCurrency(cart.totalAmount)}. Lütfen yeni tutarı onaylayın.</p>}
+          <div className="summary-total"><span>Toplam</span><strong>{formatCurrency(summary.totalAmount)}</strong></div>
+          {!config.enabled && <p className="payment-alert" role="alert">Ödeme hizmeti henüz yapılandırılmadı. Sipariş oluşturulmadı.</p>}
+          {error && <p className="payment-alert" role="alert">{error}</p>}
+          <button type="submit" className="primary-button summary-action" disabled={busy || !config.enabled}>
             {busy ? "Sipariş kontrol ediliyor…" : quote ? "Yeni tutarı onayla ve devam et" :
               config.mock ? "Test siparişini tamamla" : "iyzico ile ödemeye geç →"}
           </button>
         </aside>
       </form>
-    </section>
+    </CheckoutLayout>
   );
 }

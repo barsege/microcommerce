@@ -10,70 +10,84 @@ function ProductListPage() {
   const [products, setProducts] = useState([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
+  const [totalProducts, setTotalProducts] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
     async function loadProducts() {
       setLoading(true);
       setError("");
 
       try {
         const data = await getProducts(page, PAGE_SIZE);
+        if (!active) return;
         setProducts(data.content || []);
         setTotalPages(data.totalPages || 0);
+        setTotalProducts(data.totalElements || 0);
       } catch (err) {
-        setError(err.message);
+        if (active) setError(err.message);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     loadProducts();
+    return () => { active = false; };
   }, [page]);
 
   return (
-    <section>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">Catalog</p>
-          <h1>Products</h1>
+    <div className="storefront">
+      <section className="storefront-hero" aria-labelledby="storefront-title">
+        <div className="hero-copy">
+          <h1 id="storefront-title">Günlük hayatın<br />güzel detayları</h1>
+          <p>Ev, çalışma masası ve yanına almak isteyeceğin parçalar.</p>
+          <a className="primary-button hero-action" href="#urunler">Ürünleri keşfet <span aria-hidden="true">↓</span></a>
         </div>
-      </div>
+        <img className="hero-photo" src="/images/storefront-hero.jpg" alt="Seramik kupa, kumaş çanta ve defterler" fetchPriority="high" width="1536" height="1024" />
+      </section>
 
-      {loading && <LoadingState text="Loading products..." />}
+      <section id="urunler" aria-labelledby="catalog-title">
+      <div className="page-heading catalog-heading">
+        <h2 id="catalog-title">Tüm ürünler</h2>
+        {!loading && !error && <span className="muted">{totalProducts} ürün</span>}
+      </div>
+      {loading && <LoadingState text="Ürünler yükleniyor…" />}
       <ErrorState message={error} />
 
       {!loading && !error && (
         <>
+          {products.length === 0 && <p className="content-panel muted">Henüz ürün eklenmedi.</p>}
           <div className="product-grid">
             {products.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}
           </div>
 
-          <div className="pagination">
+          {totalPages > 1 && <nav className="pagination" aria-label="Ürün sayfaları">
             <button
               type="button"
               className="secondary-button"
               disabled={page === 0}
               onClick={() => setPage((current) => current - 1)}
             >
-              Previous
+              Önceki
             </button>
-            <span>Page {page + 1} of {Math.max(totalPages, 1)}</span>
+            <span>{page + 1} / {totalPages}</span>
             <button
               type="button"
               className="secondary-button"
               disabled={totalPages === 0 || page + 1 >= totalPages}
               onClick={() => setPage((current) => current + 1)}
             >
-              Next
+              Sonraki
             </button>
-          </div>
+          </nav>}
         </>
       )}
-    </section>
+      </section>
+    </div>
   );
 }
 

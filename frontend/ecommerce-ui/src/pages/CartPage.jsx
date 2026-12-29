@@ -126,17 +126,17 @@ function CartPage() {
   const items = cart?.items || [];
 
   if (isLoading) {
-    return <LoadingState text="Checking login..." />;
+    return <LoadingState text="Oturum kontrol ediliyor…" />;
   }
 
   if (!isAuthenticated) {
     return (
-      <section>
-        <div className="content-panel auth-required">
-          <h1>Lütfen giriş yapın</h1>
-          <p className="muted">Sepetinizi görüntülemek için Keycloak ile giriş yapmanız gerekir.</p>
+      <section className="shopping-page">
+        <div className="content-panel shopping-empty">
+          <h1>Sepetim</h1>
+          <p>Sepetinizi görmek için giriş yapın.</p>
           <button className="primary-button" type="button" onClick={login}>
-            Login
+            Giriş yap
           </button>
         </div>
       </section>
@@ -144,64 +144,78 @@ function CartPage() {
   }
 
   return (
-    <section>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">Alışveriş</p>
-          <h1>Sepetim</h1>
-        </div>
+    <section className="shopping-page">
+      <Link className="shopping-back" to="/products">← Alışverişe devam et</Link>
+      <div className="shopping-heading">
+        <h1>Sepetim</h1>
         <button className="secondary-button" type="button" disabled={busy || loading} onClick={loadCart}>
           Yenile
         </button>
       </div>
 
-      {loading && <LoadingState text="Loading cart..." />}
+      {loading && <LoadingState text="Sepet yükleniyor…" />}
       <ErrorState message={error} />
       {pendingId && <div className="state-box" role="status">#{pendingId} numaralı siparişinizin sonucu bekleniyor. Ödeme onaylandığında sepetiniz güncellenecek.</div>}
       {notice && <div className="state-box success-box" role="status">{notice}</div>}
 
-      {!loading && (
-        <div className="content-panel">
-          {items.length === 0 ? (
-            <p className="muted">Sepetiniz boş.</p>
-          ) : (
-            <>
-              <div className="table-list">
-                {items.map((item) => (
-                  <div className="cart-row" key={item.productId}>
-                    <div>
-                      <strong>{item.productName}</strong>
-                      <p className="muted">{formatCurrency(item.unitPrice)} / adet</p>
-                    </div>
+      {!loading && items.length === 0 && !error && (
+        <div className="content-panel shopping-empty">
+          <h2>Sepetiniz boş</h2>
+          <Link className="primary-button" to="/products">Ürünleri keşfet</Link>
+          {notice && <Link className="shopping-back" to="/orders">Siparişlerime git →</Link>}
+        </div>
+      )}
+
+      {!loading && items.length > 0 && (
+        <div className="shopping-layout">
+          <section className="content-panel shopping-card" aria-labelledby="cart-items-title">
+            <div className="shopping-card-heading">
+              <h2 id="cart-items-title">Sepetinizdeki ürünler</h2>
+              <button className="ghost-button small" type="button" disabled={busy} onClick={handleClearCart}>
+                Sepeti temizle
+              </button>
+            </div>
+            <ul className="shopping-lines cart-lines">
+              {items.map((item) => (
+                <li className="cart-row" key={item.productId}>
+                  <div className="cart-product">
+                    <Link to={`/products/${item.productId}`}>{item.productName}</Link>
+                    <span className="shopping-secondary">{formatCurrency(item.unitPrice)} / adet</span>
+                  </div>
+                  <label className="cart-quantity">
+                    Adet
                     <input
-                      aria-label={`Quantity for ${item.productName}`}
+                      aria-label={`${item.productName} adedi`}
                       min="1"
                       type="number"
                       value={item.quantity}
                       disabled={busy}
                       onChange={(event) => handleQuantityChange(item.productId, event.target.value)}
                     />
-                    <strong>{formatCurrency(item.totalPrice)}</strong>
-                    <button className="ghost-button" type="button" disabled={busy} onClick={() => handleRemove(item.productId)}>
-                      Kaldır
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className="summary-row">
-                <strong>Toplam {formatCurrency(cart.totalAmount)}</strong>
-                <div className="actions">
-                  <button className="secondary-button" type="button" disabled={busy} onClick={handleClearCart}>
-                    Sepeti temizle
+                  </label>
+                  <strong className="line-amount">{formatCurrency(item.totalPrice)}</strong>
+                  <button className="ghost-button small" type="button" disabled={busy}
+                    aria-label={`${item.productName} ürününü kaldır`} onClick={() => handleRemove(item.productId)}>
+                    Kaldır
                   </button>
-                  {!busy && <Link className="primary-button" to="/checkout">
-                    {pendingId ? "Ödemeyi kontrol et" : "Teslimat ve ödeme"}
-                  </Link>}
-                </div>
-              </div>
-            </>
-          )}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <aside className="content-panel shopping-card shopping-summary" aria-labelledby="cart-summary-title">
+            <h2 id="cart-summary-title">Sepet özeti</h2>
+            <div className="summary-total">
+              <span>Toplam</span>
+              <strong>{formatCurrency(cart.totalAmount)}</strong>
+            </div>
+            {busy ? (
+              <button className="primary-button summary-action" type="button" disabled>Sepet güncelleniyor…</button>
+            ) : (
+              <Link className="primary-button summary-action" to="/checkout">
+                {pendingId ? "Ödemeyi kontrol et" : "Teslimat ve ödeme"} <span aria-hidden="true">→</span>
+              </Link>
+            )}
+          </aside>
         </div>
       )}
 
