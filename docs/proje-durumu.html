@@ -56,7 +56,7 @@ li b{margin-bottom:3px}article{grid-template-columns:92px 1fr;gap:10px}
 <header>
 <small>PROJE İNCELEMESİ</small>
 <h1>Mağaza hangi aşamada?</h1>
-<p>Fiyat, stok, tek ödeme ve sepet güncelleme testleri geçti. Sepetten yalnızca ödemesi onaylanan ürünler çıkarılıyor. Gerçek satıştan önce ödeme akışını iyzico’nun test ortamında da denemeliyiz.</p>
+<p>Fiyat, stok, tek ödeme ve sepet güncelleme testleri geçti. Ödeme akışı iyzico’nun test ortamında doğrulandı. Ürün ekleme, fiyat ve stok güncelleme işlemleri yönetim ekranından yapılabiliyor.</p>
 </header>
 <h2>Bir müşteri nasıl alışveriş yapıyor?</h2>
 <ol>
@@ -97,13 +97,16 @@ li b{margin-bottom:3px}article{grid-template-columns:92px 1fr;gap:10px}
 <p><strong>Tek ödeme testi geçti.</strong> İlk sipariş için RabbitMQ üzerinden bir asıl mesaj ve dokuz tekrar işlendi. Yerel ödeme sunucusuna tek istek gitti. Test bitiminde bekleyen mesaj yoktu.</p>
 <p><strong>Sepet testi geçti.</strong> İki çantanın ödemesini beklerken bir çanta ve bir kitap ekledik. Ödeme onaylandığında sepette yalnızca yeni eklediklerimiz kaldı. Ödeme reddedildiğinde veya stok yetmediğinde sepet değişmedi. Aynı ödeme bildirimi tekrar geldiğinde ürünler ikinci kez düşülmedi.</p>
 </section>
-<h2>Sonraki adımlar</h2>
+<h2>Tamamlanan diğer işler</h2>
 <section>
-<p><strong>Teslimat ve ödeme ekranı eklendi.</strong> Yerel testte adres kaydedildi ve tutar 669,90 TL’den 690 TL’ye değişince yeniden onay istendi. Sırada iyzico test anahtarları ve HTTPS dönüş adresiyle gerçek ödeme formunu denemek var.</p>
-<p><strong>Yönetim ekranını işlevsel hâle getirelim.</strong> Şu anda bu ekranda yalnızca açıklama var. Önce ürün ekleme, fiyat değiştirme ve stok güncelleme işlemlerini ekleyelim.</p>
+<p><strong>Teslimat ve ödeme ekranı eklendi.</strong> Müşteri adresini girip iyzico ödeme ekranına geçebiliyor. iyzico’nun test ortamında başarılı ve reddedilen kart denendi. Tekrarlanan ödeme bildirimi stoğu ikinci kez düşürmedi.</p>
+<p><strong>Yönetim ekranı hazır.</strong> Yönetici ürün ekleyebilir, fiyat değiştirebilir ve toplam stoğu güncelleyebilir. Bekleyen siparişlere ayrılmış adetler korunur.</p>
+</section>
+<h2>Sonraki adım</h2>
+<section>
 <p><strong>Proje klasörünü sadeleştirelim.</strong> Git’in izlediği binlerce hazır kütüphane dosyası var. <code>.gitignore.txt</code> dosyasını <code>.gitignore</code> olarak düzeltip <code>node_modules</code> klasörünü sürüm takibinden çıkaralım.</p>
 </section>
-<footer>Yedi Java servisi, React, PostgreSQL, RabbitMQ ve Keycloak birlikte çalıştırıldı. Yeni teslimat ekranı yerel deneme ödemesiyle kontrol edildi. iyzico’nun kendi test ortamına bağlanılmadı ve gerçek para çekilmedi.</footer>
+<footer>Ödeme denemelerinde iyzico test kartları kullanıldı. Gerçek para çekilmedi.</footer>
 </main>
 </body>
 </html>

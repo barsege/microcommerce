@@ -83,8 +83,13 @@ Mevcut authorization kuralları:
 
 - Public: `GET /api/products/**`
 - USER: `/api/carts/**`, `/api/orders/**`
-- ADMIN: `POST /api/products`
-- Gateway config içinde `PUT /api/products/**` ve `DELETE /api/products/**` için ADMIN kuralı vardır; mevcut product controller içinde şu anda create endpointi bulunur.
+- ADMIN: `POST /api/products` ve `PATCH /api/products/{id}`. Ürün servisi de bu isteklerin JWT ve rolünü doğrular.
+
+### Ürün yönetimi
+
+Keycloak'ta `microcommerce` realm'inde kullanıcıya `ADMIN` rolünü ver. Kullanıcı yeniden giriş yaptığında **Admin Panel** bağlantısından ürün ekleyebilir ve mevcut ürünlerin fiyatını veya toplam stoğunu değiştirebilir.
+
+Güncelleme isteğinde yalnızca değişen alanları gönder. Fiyat için `{"price":149.90}`, stok için `{"stock":12,"expectedStock":10}` gönderilebilir. `expectedStock` ekranda son görülen toplam adettir. Bu değer değişmişse veya istenen toplam adet bekleyen siparişlere ayrılan adetten düşükse API `409 Conflict` döner.
 
 Cart ve Order servislerinde veri sahipliği frontend'den gelen `userId` ile yapılmaz. Authenticated JWT içindeki `sub` değeri alınır ve `userId` olarak saklanır. Böylece `user1` sadece kendi cart/order kayıtlarını, `user2` sadece kendi kayıtlarını görür.
 
@@ -368,7 +373,6 @@ Not: `jib:dockerBuild` local Docker daemon'a erişim gerektirir. Docker Desktop 
 
 ## Future Improvements
 
-- Admin product management ekranları
 - AWS deployment
 - CI/CD pipeline geliştirme
 - Monitoring ve Slack notification

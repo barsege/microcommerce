@@ -1,6 +1,7 @@
 package com.barsege.productservice.service;
 
 import com.barsege.productservice.dto.request.CreateProductRequest;
+import com.barsege.productservice.dto.request.UpdateProductRequest;
 import com.barsege.productservice.dto.response.ProductResponse;
 import com.barsege.productservice.entity.Product;
 import com.barsege.productservice.event.StockItemEvent;
@@ -17,7 +18,9 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 @Service
 @RequiredArgsConstructor
@@ -52,6 +55,35 @@ public class ProductService {
         Product savedProduct = productRepository.save(product);
 
         return ProductMapper.toResponse(savedProduct);
+    }
+
+    @Transactional
+    public ProductResponse updateProduct(Long id, UpdateProductRequest request) {
+        if (request.price() == null && request.stock() == null) {
+            throw new IllegalArgumentException("Fiyat veya stok girin.");
+        }
+
+        Product product = productRepository.findForUpdateById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Product not found: " + id));
+
+        if (request.stock() != null) {
+            if (request.expectedStock() == null) {
+                throw new IllegalArgumentException("Güncellemeden önce görülen stok değeri gerekli.");
+            }
+            if (!request.expectedStock().equals(product.getStock())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Stok değişti. Listeyi yenileyip tekrar deneyin.");
+            }
+            if (request.stock() < product.getReservedStock()) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Toplam stok ayrılmış " + product.getReservedStock() + " adedin altına inemez.");
+            }
+            product.setStock(request.stock());
+        }
+        if (request.price() != null) {
+            product.setPrice(request.price());
+        }
+
+        return ProductMapper.toResponse(product);
     }
 
     @Transactional

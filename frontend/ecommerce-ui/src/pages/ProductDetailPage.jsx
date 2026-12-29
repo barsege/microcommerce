@@ -116,7 +116,7 @@ function ProductDetailPage() {
             <div className="admin-actions">
               <p className="eyebrow">Admin Actions</p>
               <strong>Ürünü Yönet</strong>
-              <p className="muted">İleride ürün güncelleme ve silme işlemleri buraya eklenecek.</p>
+              <p><Link to="/admin">Fiyat ve stok yönetimine git</Link></p>
             </div>
           )}
         </div>

@@ -1,6 +1,7 @@
 package com.barsege.productservice.service;
 
 import com.barsege.productservice.dto.request.CreateProductRequest;
+import com.barsege.productservice.dto.request.UpdateProductRequest;
 import com.barsege.productservice.dto.response.ProductResponse;
 import com.barsege.productservice.entity.Product;
 import com.barsege.productservice.repository.ProductRepository;
@@ -20,6 +21,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -106,6 +108,34 @@ class ProductServiceTest {
                 new StockItemEvent(2L, 8, 11L), new StockItemEvent(1L, 3, 11L)))).isEmpty();
         assertThat(first.getReservedStock()).isEqualTo(5);
         assertThat(second.getReservedStock()).isEqualTo(10);
+    }
+
+    @Test
+    void shouldUpdatePriceAndStockWhileKeepingReservations() {
+        Product product = product();
+        when(productRepository.findForUpdateById(1L)).thenReturn(Optional.of(product));
+
+        ProductResponse updated = productService.updateProduct(1L,
+                new UpdateProductRequest(BigDecimal.valueOf(125), 7, 10));
+
+        assertThat(updated.price()).isEqualByComparingTo("125");
+        assertThat(updated.stock()).isEqualTo(7);
+        assertThat(updated.reservedStock()).isEqualTo(2);
+        assertThat(updated.availableStock()).isEqualTo(5);
+    }
+
+    @Test
+    void shouldRejectStockBelowReservationsOrBasedOnAnOldQuantity() {
+        Product product = product();
+        when(productRepository.findForUpdateById(1L)).thenReturn(Optional.of(product));
+
+        assertThatThrownBy(() -> productService.updateProduct(1L,
+                new UpdateProductRequest(BigDecimal.ONE, 1, 10))).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> productService.updateProduct(1L,
+                new UpdateProductRequest(null, 8, 11))).isInstanceOf(ResponseStatusException.class);
+        assertThat(product.getStock()).isEqualTo(10);
+        assertThat(product.getReservedStock()).isEqualTo(2);
+        assertThat(product.getPrice()).isEqualByComparingTo("100");
     }
 
     @Test
