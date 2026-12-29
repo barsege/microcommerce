@@ -1,7 +1,7 @@
 export function formatCurrency(value) {
   const numberValue = Number(value || 0);
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("tr-TR", {
     style: "currency",
-    currency: "USD"
+    currency: "TRY"
   }).format(numberValue);
 }

@@ -3,6 +3,8 @@ package com.barsege.orderservice.controller;
 import com.barsege.orderservice.dto.response.OrderItemResponse;
 import com.barsege.orderservice.dto.response.OrderResponse;
 import com.barsege.orderservice.entity.OrderStatus;
+import com.barsege.orderservice.exception.PriceChangedException;
+import com.barsege.orderservice.service.ProductCatalog;
 import com.barsege.orderservice.service.OrderService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +33,25 @@ class OrderControllerTest {
 
     @MockitoBean
     private OrderService orderService;
+
+    @Test
+    void shouldRequireConfirmationAndStopIfCatalogGoesOffline() throws Exception {
+        var item = new OrderItemResponse(null, 1L, "Keyboard", BigDecimal.TEN, 1, BigDecimal.TEN);
+        when(orderService.createOrder(eq("user"), any()))
+                .thenThrow(new PriceChangedException(BigDecimal.TEN, List.of(item)))
+                .thenThrow(new ProductCatalog.Unavailable(null));
+        var request = post("/api/orders").with(jwt().jwt(jwt -> jwt.subject("user")))
+                .contentType("application/json")
+                .content("""
+                        {"items":[{"productId":1,"productName":"Keyboard","unitPrice":5,"quantity":1}]}
+                        """);
+        mockMvc.perform(request)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PRICE_CHANGED"))
+                .andExpect(jsonPath("$.items[0].unitPrice").value(10))
+                .andExpect(jsonPath("$.totalAmount").value(10));
+        mockMvc.perform(request).andExpect(status().isServiceUnavailable());
+    }
 
     @Test
     void shouldCreateOrderForAuthenticatedUser() throws Exception {
@@ -87,6 +108,7 @@ class OrderControllerTest {
                 userId,
                 BigDecimal.valueOf(100),
                 OrderStatus.CREATED,
+                null,
                 List.of(new OrderItemResponse(1L, 1L, "Keyboard", BigDecimal.valueOf(50), 2, BigDecimal.valueOf(100)))
         );
     }

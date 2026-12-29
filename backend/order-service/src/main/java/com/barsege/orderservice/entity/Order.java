@@ -47,6 +47,9 @@ public class Order {
     @Enumerated(EnumType.STRING)
     private OrderStatus status;
 
+    @Column(length = 512)
+    private String stockFailureReason;
+
     private LocalDateTime createdAt;
 
     private LocalDateTime updatedAt;

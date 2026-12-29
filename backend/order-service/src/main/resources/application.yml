@@ -1,6 +1,9 @@
 server:
   port: 8083
 
+product-service:
+  url: ${PRODUCT_SERVICE_URL:http://localhost:8081}
+
 spring:
   application:
     name: order-service

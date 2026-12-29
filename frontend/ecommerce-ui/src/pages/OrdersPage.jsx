@@ -73,7 +73,15 @@ function OrdersPage() {
               <div className="order-header">
                 <div>
                   <p className="eyebrow">Order #{order.orderId}</p>
-                  <h2>{order.status}</h2>
+                  {order.status === "STOCK_RESERVATION_FAILED" ? (
+                    <>
+                      <h2>Stok ayrılamadı</h2>
+                      <p>{order.stockFailureReason || "Sepetteki ürünlerden biri için yeterli stok yok."}</p>
+                      <p className="muted">Ödeme başlatılmadı.</p>
+                    </>
+                  ) : (
+                    <h2>{order.status}</h2>
+                  )}
                 </div>
                 <strong>{formatCurrency(order.totalAmount)}</strong>
               </div>

@@ -17,32 +17,20 @@ public class OrderCreatedEventListener {
     private final ProductService productService;
     private final StockEventPublisher stockEventPublisher;
 
+    @org.springframework.transaction.annotation.Transactional
     @RabbitListener(queues = RabbitMQConfig.ORDER_CREATED_QUEUE)
     public void handleOrderCreated(OrderCreatedEvent event) {
-        try {
-            event.items().forEach(item ->
-                    productService.reserveStock(item.productId(), item.quantity())
-            );
-
-            stockEventPublisher.publishStockReserved(
-                    new StockReservedEvent(event.orderId(), event.userId(), event.totalAmount(), 
-                    		event.currencyCode(), event.items()
-                            .stream()
-                            .map(item -> new StockItemEvent(
-                                    item.productId(),
-                                    item.quantity()
-                            ))
-                            .toList())
-            );
-
-        } catch (Exception exception) {
+        var items = event.items().stream()
+                .map(item -> new StockItemEvent(item.productId(), item.quantity(), item.cartItemId()))
+                .toList();
+        var failure = productService.reserveStock(items);
+        if (failure.isPresent()) {
             stockEventPublisher.publishStockReservationFailed(
-                    new StockReservationFailedEvent(
-                            event.orderId(),
-                            event.userId(),
-                            exception.getMessage()
-                    )
-            );
+                    new StockReservationFailedEvent(event.orderId(), event.userId(), failure.get()));
+            return;
         }
+
+        stockEventPublisher.publishStockReserved(new StockReservedEvent(
+                event.orderId(), event.userId(), event.totalAmount(), event.currencyCode(), items));
     }
 }

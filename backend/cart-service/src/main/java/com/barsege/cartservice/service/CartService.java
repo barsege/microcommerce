@@ -6,6 +6,10 @@ import com.barsege.cartservice.entity.Cart;
 import com.barsege.cartservice.entity.CartItem;
 import com.barsege.cartservice.mapper.CartMapper;
 import com.barsege.cartservice.repository.CartRepository;
+import com.barsege.cartservice.repository.AppliedPaymentRepository;
+import com.barsege.cartservice.event.PaymentCompletedEvent;
+import com.barsege.cartservice.config.CartMessagingConfig;
+import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,10 +22,44 @@ import java.util.List;
 public class CartService {
 
     private final CartRepository cartRepository;
+    private final AppliedPaymentRepository appliedPayments;
+
+    @RabbitListener(queues = CartMessagingConfig.PAID_QUEUE)
+    @Transactional
+    public void applyPayment(PaymentCompletedEvent event) {
+        // The receipt and cart changes commit together, including on concurrent redelivery.
+        if (appliedPayments.markApplied(event.orderId(), event.userId()) == 0) {
+            return;
+        }
+        cartRepository.findForUpdateByUserId(event.userId()).ifPresent(cart -> {
+            for (var paid : event.items()) {
+                if (paid.quantity() <= 0) {
+                    throw new IllegalArgumentException("Invalid paid quantity");
+                }
+                var line = cart.getItems().stream()
+                        .filter(item -> item.getProductId().equals(paid.productId()))
+                        .filter(item -> paid.cartItemId() == null || paid.cartItemId().equals(item.getId()))
+                        .findFirst();
+                if (line.isEmpty()) continue;
+                CartItem item = line.get();
+                int remaining = item.getQuantity() - paid.quantity();
+                if (remaining > 0) {
+                    item.updateQuantity(remaining);
+                } else {
+                    cart.getItems().remove(item);
+                }
+            }
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isPaymentApplied(String userId, Long orderId) {
+        return appliedPayments.existsByOrderIdAndUserId(orderId, userId);
+    }
 
     @Transactional
     public CartResponse addItem(String userId, AddCartItemRequest request) {
-        Cart cart = cartRepository.findByUserId(userId)
+        Cart cart = cartRepository.findForUpdateByUserId(userId)
                 .orElseGet(() -> Cart.builder()
                         .userId(userId)
                         .build());
@@ -59,7 +97,7 @@ public class CartService {
 
     @Transactional
     public CartResponse updateItemQuantity(String userId, Long productId, Integer quantity) {
-        Cart cart = cartRepository.findByUserId(userId)
+        Cart cart = cartRepository.findForUpdateByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Cart not found for user: " + userId));
 
         CartItem item = cart.getItems()
@@ -75,7 +113,7 @@ public class CartService {
 
     @Transactional
     public CartResponse removeItem(String userId, Long productId) {
-        Cart cart = cartRepository.findByUserId(userId)
+        Cart cart = cartRepository.findForUpdateByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Cart not found for user: " + userId));
 
         cart.getItems().removeIf(item -> item.getProductId().equals(productId));
@@ -86,7 +124,7 @@ public class CartService {
 
     @Transactional
     public void clearCart(String userId) {
-        Cart cart = cartRepository.findByUserId(userId)
+        Cart cart = cartRepository.findForUpdateByUserId(userId)
                 .orElseThrow(() -> new IllegalArgumentException("Cart not found for user: " + userId));
 
         cart.getItems().clear();

@@ -32,6 +32,18 @@ Spring Boot + React ile geliştirilmiş mikroservis tabanlı e-ticaret uygulamas
 | order-service | 8083 | Sipariş oluşturur, sipariş durumlarını yönetir ve OrderCreatedEvent yayınlar. Kullanıcı siparişleri JWT subject ile izole edilir. |
 | payment-service | 8084 | StockReservedEvent sonrası ödeme işlemini çalıştırır ve ödeme sonucuna göre PaymentCompletedEvent veya PaymentFailedEvent yayınlar. |
 
+## Sipariş fiyatı
+
+Sipariş servisi ürün adı ve fiyatını ürün servisinden toplu olarak alır (`POST /internal/products/prices`). Yerel adres `http://localhost:8081` olup `PRODUCT_SERVICE_URL` ile değiştirilebilir. İki servisi birlikte güncelleyin.
+
+`POST /api/orders` isteğindeki `unitPrice` müşterinin gördüğü fiyattır. Fiyat değişmişse servis siparişi kaydetmeden `409 PRICE_CHANGED` ile güncel kalemleri ve toplamı döner. Müşteri onayladığında fiyatlar yeniden kontrol edilir. Ürün servisine ulaşılamazsa `503` döner.
+
+## Ödeme sonrası sepet
+
+Sipariş oluşturulunca sepet korunur. `cart-service`, RabbitMQ üzerindeki `cart.payment-completed.queue` kuyruğundan başarılı ödeme bildirimini alır. Aynı veritabanı işleminde sipariş numarasını `cart_applied_payments` tablosuna kaydeder ve yalnızca satın alınan adetleri düşer. Tekrar gelen bildirimler sepeti değiştirmez. Stok veya ödeme hatasında sepet korunur.
+
+Arayüzün gönderdiği `cartItemId` alanı sipariş, ürün ve ödeme servislerinden geçer. Bu sayede müşteri ödeme beklerken ürünü çıkarıp yeniden eklerse yeni satır korunur. Eski istemciler bu alanı göndermezse yalnızca kullanıcı ve ürün numarasıyla eşleştirme yapılır. Servisleri ve arayüzü birlikte güncelleyin. İlk ödeme öncesi sepet servisinin RabbitMQ kuyruğunu oluşturduğundan emin olun.
+
 ## Order / Payment Saga Flow
 
 Projede kullanılan ana event isimleri:
@@ -47,7 +59,7 @@ Akış:
 1. Kullanıcı ürünleri listeler ve sepete ürün ekler.
 2. Kullanıcı sepetten sipariş oluşturur.
 3. `order-service`, siparişi `CREATED` durumunda kaydeder ve `OrderCreatedEvent` yayınlar.
-4. `product-service`, `OrderCreatedEvent` dinler ve ürün stoklarını reserve etmeye çalışır.
+4. `product-service` aynı ürüne ait adetleri toplar ve ürünleri kimlik sırasıyla kilitler. Tüm stoklar yeterliyse tek işlemde ayırır. Stok yetmezse hiçbir ürünü ayırmadan `StockReservationFailedEvent` gönderir. Sipariş `STOCK_RESERVATION_FAILED` durumuna geçer ve `stockFailureReason` alanı siparişler ekranında gösterilir. Bu durumda ödeme başlamaz.
 5. Stok reserve başarılıysa `StockReservedEvent` yayınlanır.
 6. `payment-service`, `StockReservedEvent` dinler ve seçili payment provider ile ödeme işlemini başlatır.
 7. Ödeme başarılıysa `PaymentCompletedEvent` yayınlanır.
@@ -79,6 +91,28 @@ Cart ve Order servislerinde veri sahipliği frontend'den gelen `userId` ile yap�
 Frontend tarafında `keycloak-js` kullanılır. Login, logout, register, forgot password ve account management işlemleri Keycloak'a redirect edilerek yapılır. `/token` route'u manuel token debug/fallback amacıyla korunmuştur.
 
 ## Payment Integration
+
+### Aynı sipariş için tek tahsilat
+
+Ödeme servisi önce PostgreSQL üzerinde sipariş numarasıyla bir `PENDING` kaydı açar. Yalnızca bu kaydı ilk açan işlem ödeme isteği gönderir. Aynı siparişe ait sonraki mesajlar, varsa bekleyen sonuç bildirimini yeniden gönderebilir. Yeni tahsilat başlatamaz. Bu kural reddedilmiş siparişler için de geçerlidir.
+
+iyzico yanıtı alınamazsa servis [ödeme sorgulama](https://docs.iyzico.com/odeme-metotlari/api/non-3ds/non-3ds-entegrasyonu/odeme-sorgulama) üzerinden sipariş numarasıyla ilk işlemi kontrol eder. Sonuç hâlâ belirsizse ödeme `UNKNOWN` kalır. İşlem sırasında kesinti olursa `PENDING` kalabilir. Bu durumlarda kayıt silinmemeli ve ödeme yeniden başlatılmamalıdır. Sağlayıcıdaki işlemle karşılaştırarak ödeme, sipariş ve stok durumlarını kontrol edin.
+
+**Mevcut veritabanına geçiş** için eski ödeme servisi örneklerini durdurduktan sonra `payment_db` üzerinde aşağıdaki sorguyla mükerrer veya sipariş numarasız kayıtları kontrol edin.
+
+```sql
+SELECT order_id, COUNT(*) FROM payments
+GROUP BY order_id HAVING COUNT(*) > 1 OR order_id IS NULL;
+```
+
+Sonuç varsa kayıtları otomatik silmeyin. Sağlayıcı kayıtlarıyla karşılaştırıp geçmişi koruyarak düzeltin. Yeni tablo için Hibernate benzersizlik kuralını oluşturur. Mevcut tabloda `payments.order_id` üzerinde tek sütunlu benzersiz kısıt yoksa servisleri başlatmadan önce ekleyin.
+
+```sql
+ALTER TABLE payments ALTER COLUMN order_id SET NOT NULL;
+ALTER TABLE payments ADD CONSTRAINT uq_payments_order_id UNIQUE (order_id);
+```
+
+Eşzamanlılık testi için yalnızca ayrı bir test PostgreSQL veritabanını gösteren `PAYMENT_TEST_URL` (JDBC adresi), `PAYMENT_TEST_USER` ve `PAYMENT_TEST_PASSWORD` ortam değişkenleriyle ödeme servisinde Maven testlerini çalıştırın. Test tablo oluşturabilir ve örnek ödeme kaydı bırakır. Adres verilmezse bu test atlanır.
 
 `payment-service` içinde `PaymentProvider` interface'i bulunur:
 
@@ -240,6 +274,7 @@ POST   /api/products
 
 POST   /api/carts/items
 GET    /api/carts
+GET    /api/carts/payments/{orderId}/applied
 PUT    /api/carts/items/{productId}
 DELETE /api/carts/items/{productId}
 DELETE /api/carts

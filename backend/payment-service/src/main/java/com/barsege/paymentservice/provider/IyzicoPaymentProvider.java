@@ -14,6 +14,7 @@ import com.iyzipay.model.PaymentChannel;
 import com.iyzipay.model.PaymentGroup;
 import com.iyzipay.model.Status;
 import com.iyzipay.request.CreatePaymentRequest;
+import com.iyzipay.request.RetrievePaymentRequest;
 import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -72,25 +73,35 @@ public class IyzicoPaymentProvider implements PaymentProvider {
                     buildOptions()
             );
 
-            if (Status.SUCCESS.getValue().equals(payment.getStatus())) {
-                String transactionId = payment.getPaymentId() != null
-                        ? payment.getPaymentId()
-                        : payment.getConversationId();
-                log.info("Iyzico payment success. orderId={}, amount={}", request.orderId(), request.amount());
-                return new PaymentResult(true, transactionId, null);
+            if (Status.SUCCESS.getValue().equals(payment.getStatus())
+                    && payment.getPaymentId() != null && Integer.valueOf(1).equals(payment.getFraudStatus())) {
+                return new PaymentResult(true, payment.getPaymentId(), null);
             }
-
-            String failureReason = payment.getErrorMessage() != null
-                    ? payment.getErrorMessage()
-                    : "Iyzico payment failed";
-            log.warn("Iyzico payment failure. orderId={}, amount={}, reason={}",
-                    request.orderId(), request.amount(), failureReason);
-            return new PaymentResult(false, null, failureReason);
+            if (Status.FAILURE.getValue().equals(payment.getStatus())) {
+                return new PaymentResult(false, null, valueOrDefault(payment.getErrorMessage(), "Iyzico payment failed"));
+            }
         } catch (Exception exception) {
-            log.error("Iyzico payment exception. orderId={}, amount={}",
-                    request.orderId(), request.amount(), exception);
-            return new PaymentResult(false, null, "Iyzico payment error: " + exception.getMessage());
+            log.warn("Payment response unavailable, checking original payment. orderId={}", request.orderId());
         }
+        return verifyPayment(request);
+    }
+
+    private PaymentResult verifyPayment(PaymentRequest request) {
+        String orderId = request.orderId().toString();
+        var lookup = new RetrievePaymentRequest();
+        lookup.setPaymentConversationId(orderId);
+        lookup.setConversationId(orderId);
+        var payment = com.iyzipay.model.Payment.retrieve(lookup, buildOptions());
+        if (Status.SUCCESS.getValue().equals(payment.getStatus())
+                && "SUCCESS".equals(payment.getPaymentStatus())
+                && Integer.valueOf(1).equals(payment.getFraudStatus())
+                && orderId.equals(payment.getBasketId())
+                && request.currency().equals(payment.getCurrency())
+                && payment.getPaidPrice() != null && request.amount().compareTo(payment.getPaidPrice()) == 0
+                && payment.getPaymentId() != null) {
+            return new PaymentResult(true, payment.getPaymentId(), null);
+        }
+        throw new IllegalStateException("Payment could not be verified");
     }
 
     private Options buildOptions() {

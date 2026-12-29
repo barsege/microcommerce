@@ -16,6 +16,10 @@ export function getCart() {
   return apiClient("/api/carts");
 }
 
+export function isPaymentApplied(orderId) {
+  return apiClient(`/api/carts/payments/${orderId}/applied`);
+}
+
 export function updateCartItem(productId, quantity) {
   return apiClient(`/api/carts/items/${productId}`, {
     method: "PUT",

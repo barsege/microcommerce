@@ -3,14 +3,18 @@ package com.barsege.productservice.service;
 import com.barsege.productservice.dto.request.CreateProductRequest;
 import com.barsege.productservice.dto.response.ProductResponse;
 import com.barsege.productservice.entity.Product;
-import com.barsege.productservice.event.PaymentFailedEvent;
+import com.barsege.productservice.event.StockItemEvent;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.TreeMap;
 import com.barsege.productservice.mapper.ProductMapper;
 import com.barsege.productservice.repository.ProductRepository;
 
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 
-import org.springframework.amqp.rabbit.annotation.RabbitListener;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -49,25 +53,43 @@ public class ProductService {
 
         return ProductMapper.toResponse(savedProduct);
     }
-    
+
     @Transactional
-    public void reserveStock(Long productId, Integer quantity) {
-        Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new IllegalArgumentException("Product not found: " + productId));
-
-        int availableStock = product.getStock() - product.getReservedStock();
-
-        if (availableStock < quantity) {
-            throw new IllegalArgumentException("Insufficient stock for product: " + productId);
+    public Optional<String> reserveStock(List<StockItemEvent> items) {
+        // Lock products in a consistent order, including when carts list them in reverse.
+        Map<Long, Long> quantities = new TreeMap<>();
+        for (var item : items) {
+            if (item.quantity() <= 0) {
+                return Optional.of("Ürün adedi geçersiz.");
+            }
+            quantities.merge(item.productId(), item.quantity().longValue(), Long::sum);
         }
 
-        product.setReservedStock(product.getReservedStock() + quantity);
-        productRepository.save(product);
+        Map<Long, Product> products = new HashMap<>();
+        for (var entry : quantities.entrySet()) {
+            Product product = productRepository.findForUpdateById(entry.getKey()).orElse(null);
+            if (product == null || !Boolean.TRUE.equals(product.getActive())) {
+                return Optional.of("Ürün artık satışta değil (ürün no " + entry.getKey() + ").");
+            }
+            int available = product.getStock() - product.getReservedStock();
+            if (available < entry.getValue()) {
+                return Optional.of(product.getName() + " için stok yetersiz. İstenen adet "
+                        + entry.getValue() + ", mevcut adet " + available + ".");
+            }
+            products.put(entry.getKey(), product);
+        }
+
+        // JPA persists changes only after the entire cart has passed validation.
+        quantities.forEach((id, quantity) -> {
+            Product product = products.get(id);
+            product.setReservedStock(product.getReservedStock() + quantity.intValue());
+        });
+        return Optional.empty();
     }
-    
+
     @Transactional
     public void releaseStock(Long productId, Integer quantity) {
-        Product product = productRepository.findById(productId)
+        Product product = productRepository.findForUpdateById(productId)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found: " + productId));
 
         int newReservedStock = product.getReservedStock() - quantity;
@@ -79,10 +101,10 @@ public class ProductService {
         product.setReservedStock(newReservedStock);
         productRepository.save(product);
     }
-    
+
     @Transactional
     public void confirmStock(Long productId, Integer quantity) {
-        Product product = productRepository.findById(productId)
+        Product product = productRepository.findForUpdateById(productId)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found: " + productId));
 
         int newStock = product.getStock() - quantity;

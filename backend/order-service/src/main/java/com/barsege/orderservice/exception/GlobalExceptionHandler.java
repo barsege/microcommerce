@@ -1,6 +1,8 @@
 package com.barsege.orderservice.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
+import com.barsege.orderservice.service.ProductCatalog;
+import java.util.Map;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -12,6 +14,18 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(PriceChangedException.class)
+    public ResponseEntity<?> handlePriceChange(PriceChangedException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                "code", "PRICE_CHANGED", "message", ex.getMessage(),
+                "items", ex.getItems(), "totalAmount", ex.getTotalAmount()));
+    }
+
+    @ExceptionHandler(ProductCatalog.Unavailable.class)
+    public ResponseEntity<ErrorResponse> handleUnavailable(ProductCatalog.Unavailable ex, HttpServletRequest request) {
+        return buildResponse(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage(), request);
+    }
 
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgumentException(

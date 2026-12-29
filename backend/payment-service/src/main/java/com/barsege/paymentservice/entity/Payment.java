@@ -6,6 +6,10 @@ import lombok.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Currency;
+import java.util.List;
+import com.barsege.paymentservice.event.PaymentItemEvent;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Getter
 @Setter
@@ -20,7 +24,14 @@ public class Payment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(nullable = false, unique = true)
     private Long orderId;
+
+    // Null on legacy records, whose notifications must not be replayed.
+    private Boolean notificationPending;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    private List<PaymentItemEvent> notificationItems;
 
     private String userId;
 
