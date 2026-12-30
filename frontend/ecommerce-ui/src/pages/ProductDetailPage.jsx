@@ -10,7 +10,7 @@ import { formatCurrency } from "../utils/formatters.js";
 
 function ProductDetailPage() {
   const { id } = useParams();
-  const { forgotPassword, isAdmin, isAuthenticated, isLoading: authLoading, login } = useAuth();
+  const { isAdmin, isAuthenticated, isLoading: authLoading, login } = useAuth();
   const [product, setProduct] = useState(null);
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -104,9 +104,6 @@ function ProductDetailPage() {
             <div className="login-prompt-actions">
               <button className="primary-button" type="button" onClick={login}>
                 Giriş yap ve devam et
-              </button>
-              <button className="link-button" type="button" onClick={forgotPassword}>
-                Şifremi unuttum
               </button>
             </div>
           )}

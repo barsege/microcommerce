@@ -348,16 +348,6 @@ h2 {
   color: #52616f;
 }
 
-.link-button {
-  background: transparent;
-  border: 0;
-  color: #0f766e;
-  font-weight: 700;
-  min-height: auto;
-  padding: 0;
-  text-decoration: underline;
-}
-
 .user-actions {
   align-items: center;
   display: flex;

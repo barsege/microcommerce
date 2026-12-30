@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useAuth } from "../context/AuthContext.jsx";
 
 function TokenPage() {
-  const { forgotPassword, token, saveManualToken, logout, isAuthenticated } = useAuth();
+  const { token, saveManualToken, logout, isAuthenticated } = useAuth();
   const [draftToken, setDraftToken] = useState(token || "");
   const [message, setMessage] = useState("");
 
@@ -29,7 +29,7 @@ function TokenPage() {
 
       <form className="content-panel token-form" onSubmit={handleSubmit}>
         <div className="state-box">
-          Bu sayfa manuel token testleri için bırakılmıştır. Normal kullanım için Header'daki Login butonunu kullanın.
+          Bu sayfa manuel token testleri içindir. Mağaza menüsündeki Giriş yap düğmesiyle giriş yapabilir veya parolanızı sıfırlayabilirsiniz.
         </div>
         <label htmlFor="jwt">Paste JWT token</label>
         <textarea
@@ -42,9 +42,6 @@ function TokenPage() {
         <div className="actions">
           <button className="primary-button" type="submit" disabled={!draftToken.trim()}>
             Save token
-          </button>
-          <button className="ghost-button" type="button" onClick={forgotPassword}>
-            Şifremi unuttum
           </button>
           <button className="secondary-button" type="button" onClick={handleLogout} disabled={!isAuthenticated}>
             Logout
