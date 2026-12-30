@@ -45,6 +45,21 @@ The API Gateway expects this issuer:
 http://localhost:8089/realms/microcommerce
 ```
 
+### Match the login and registration screens to the storefront
+
+In the `microcommerce` realm, open **Realm settings → Themes**, set **Login theme** to `microcommerce`, and save. The Compose file mounts the theme for fresh containers. Keycloak continues to render and process its own forms.
+
+If an older `microcommerce-keycloak` container already holds your realm, copy the theme into that container and restart it. Recreating an existing development container can discard data stored inside it.
+
+```powershell
+docker cp infrastructure/keycloak/themes/microcommerce microcommerce-keycloak:/opt/keycloak/themes/
+docker restart microcommerce-keycloak
+```
+
+For local self-registration, turn on **User registration** under **Realm settings → Login**. Add the `USER` realm role to `default-roles-microcommerce` so new customers can use the cart and orders. Assign `ADMIN` individually.
+
+To show Turkish labels by default, enable internationalization in **Realm settings → Localization**, add Turkish as a supported locale, and set it as the default locale.
+
 ## 4. Create React Client
 
 Create a client named:
