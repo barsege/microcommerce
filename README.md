@@ -67,6 +67,12 @@ Akış:
 9. Ödeme başarısızsa `PaymentFailedEvent` yayınlanır.
 10. `order-service`, siparişi `PAYMENT_FAILED` durumuna alır; `product-service` reserved stock için rollback/release işlemi yapar.
 
+### Tekrarlanan stok bildirimleri
+
+Ürün servisi her siparişin stok durumunu `order_stock` tablosunda stok değişikliğiyle aynı işlemde kaydeder. Aynı sipariş bildirimi yeniden gelirse stok ikinci kez ayrılmaz. İlk kesin ödeme sonucu stoğu düşürür veya ayırmayı kaldırır. Sonraki bildirimler bu sonucu değiştirmez. Ödeme beklenirken stok ayırma bildirimi gerekirse yeniden gönderilebilir.
+
+Güncelleme öncesinde ayrılmış ve ödemesi beklenen siparişler sonuçlanabilir. Önceki sürümde stok işlemi tamamlanmış siparişlerin geçmiş bildirimleri için bu tablo geriye dönük kayıt içermez. Eski mesajları topluca yeniden göndermeden önce ilgili siparişlerin stok durumunu doğrulayın.
+
 ## Authentication & Authorization
 
 Keycloak konfigürasyonu kodda şu değerlerle kullanılıyor:

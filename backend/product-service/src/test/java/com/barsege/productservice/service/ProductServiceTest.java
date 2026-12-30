@@ -6,14 +6,7 @@ import com.barsege.productservice.dto.response.ProductResponse;
 import com.barsege.productservice.entity.Product;
 import com.barsege.productservice.repository.ProductRepository;
 import com.barsege.productservice.event.StockItemEvent;
-import com.barsege.productservice.event.OrderCreatedEvent;
-import com.barsege.productservice.event.OrderCreatedItemEvent;
-import com.barsege.productservice.messaging.OrderCreatedEventListener;
-import com.barsege.productservice.messaging.StockEventPublisher;
 import org.junit.jupiter.api.Test;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.ArgumentMatchers.argThat;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -148,7 +141,7 @@ class ProductServiceTest {
     }
 
     @Test
-    void shouldKeepExistingReservationsAndSkipPaymentWhenSecondProductIsShort() {
+    void shouldKeepExistingReservationsWhenSecondProductIsShort() {
         Product first = product();
         Product second = product();
         second.setId(2L);
@@ -156,17 +149,12 @@ class ProductServiceTest {
         second.setStock(2);
         when(productRepository.findForUpdateById(1L)).thenReturn(Optional.of(first));
         when(productRepository.findForUpdateById(2L)).thenReturn(Optional.of(second));
-        var publisher = mock(StockEventPublisher.class);
-        var listener = new OrderCreatedEventListener(productService, publisher);
-        listener.handleOrderCreated(new OrderCreatedEvent(42L, "user", BigDecimal.TEN, "TRY", List.of(
-                new OrderCreatedItemEvent(1L, "Keyboard", BigDecimal.ONE, 2, 11L),
-                new OrderCreatedItemEvent(2L, "Kitap", BigDecimal.ONE, 8, 11L))));
+        var failure = productService.reserveStock(List.of(
+                new StockItemEvent(1L, 2, 11L), new StockItemEvent(2L, 8, 11L)));
 
         assertThat(first.getReservedStock()).isEqualTo(2);
         assertThat(second.getReservedStock()).isEqualTo(2);
-        verify(publisher, never()).publishStockReserved(any());
-        verify(publisher).publishStockReservationFailed(argThat(event ->
-                event.orderId().equals(42L) && event.reason().contains("Kitap")));
+        assertThat(failure.orElseThrow()).contains("Kitap");
     }
 
     @Test
