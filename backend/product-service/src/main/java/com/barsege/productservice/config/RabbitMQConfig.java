@@ -61,6 +61,7 @@ public class RabbitMQConfig {
     ) {
         RabbitTemplate rabbitTemplate = new RabbitTemplate(connectionFactory);
         rabbitTemplate.setMessageConverter(messageConverter);
+        rabbitTemplate.setChannelTransacted(true);
         return rabbitTemplate;
     }
 

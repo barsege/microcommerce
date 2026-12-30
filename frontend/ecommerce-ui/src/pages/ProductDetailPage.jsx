@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import ErrorState from "../components/ErrorState.jsx";
 import LoadingState from "../components/LoadingState.jsx";
+import ProductImage from "../components/ProductImage.jsx";
 import { addCartItem } from "../api/cartApi.js";
 import { getProductById } from "../api/productApi.js";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -9,7 +10,7 @@ import { formatCurrency } from "../utils/formatters.js";
 
 function ProductDetailPage() {
   const { id } = useParams();
-  const { forgotPassword, isAdmin, isAuthenticated, isLoading: authLoading, login } = useAuth();
+  const { isAdmin, isAuthenticated, isLoading: authLoading, login } = useAuth();
   const [product, setProduct] = useState(null);
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
@@ -50,7 +51,7 @@ function ProductDetailPage() {
 
     try {
       await addCartItem(product, Number(quantity));
-      setMessage("Added to cart.");
+      setMessage("Ürün sepete eklendi.");
     } catch (err) {
       setError(err.message);
     } finally {
@@ -59,46 +60,44 @@ function ProductDetailPage() {
   }
 
   if (loading) {
-    return <LoadingState text="Loading product..." />;
+    return <LoadingState text="Ürün yükleniyor…" />;
   }
 
   if (!product) {
-    return <ErrorState message={error || "Product not found."} />;
+    return <ErrorState message={error || "Ürün bulunamadı."} />;
   }
+
+  const available = product.availableStock ?? product.stock;
+  const validQuantity = Number.isInteger(Number(quantity)) && Number(quantity) >= 1 && Number(quantity) <= available;
 
   return (
     <section>
-      <Link className="text-link" to="/products">Back to products</Link>
+      <Link className="text-link" to="/products">← Tüm ürünler</Link>
       <div className="detail-layout">
-        <div className="detail-image">
-          {product.imageUrl ? (
-            <img src={product.imageUrl} alt={product.name} />
-          ) : (
-            <span>{product.category || "Product"}</span>
-          )}
-        </div>
+        <ProductImage product={product} className="detail-image" eager />
         <div className="detail-panel">
-          <p className="eyebrow">{product.category || "General"}</p>
+          <p className="eyebrow">{product.category || "Genel"}</p>
           <h1>{product.name}</h1>
-          <p className="muted">{product.description || "No description available."}</p>
+          {product.description && <p className="muted">{product.description}</p>}
           <div className="detail-meta">
             <strong>{formatCurrency(product.price)}</strong>
-            <span>{product.availableStock ?? product.stock} available</span>
+            <span>{available > 0 ? `Stokta ${available} adet` : "Tükendi"}</span>
           </div>
 
-          <div className="inline-form">
-            <label htmlFor="quantity">Quantity</label>
+          {available > 0 && <div className="inline-form">
+            <label htmlFor="quantity">Adet</label>
             <input
               id="quantity"
               min="1"
+              max={available}
               type="number"
               value={quantity}
               onChange={(event) => setQuantity(event.target.value)}
             />
-            <button className="primary-button" type="button" onClick={handleAddToCart} disabled={saving}>
-              {saving ? "Adding..." : "Add to cart"}
+            <button className="primary-button" type="button" onClick={handleAddToCart} disabled={saving || !validQuantity}>
+              {saving ? "Ekleniyor…" : "Sepete ekle"}
             </button>
-          </div>
+          </div>}
 
           <ErrorState message={error} />
           {!authLoading && showLoginPrompt && (
@@ -106,17 +105,13 @@ function ProductDetailPage() {
               <button className="primary-button" type="button" onClick={login}>
                 Giriş yap ve devam et
               </button>
-              <button className="link-button" type="button" onClick={forgotPassword}>
-                Şifremi unuttum
-              </button>
             </div>
           )}
-          {message && <div className="state-box success-box">{message}</div>}
+          {message && <div role="status" className="state-box success-box">{message} <Link to="/cart">Sepete git →</Link></div>}
           {isAdmin && (
             <div className="admin-actions">
-              <p className="eyebrow">Admin Actions</p>
               <strong>Ürünü Yönet</strong>
-              <p className="muted">İleride ürün güncelleme ve silme işlemleri buraya eklenecek.</p>
+              <p><Link to="/admin">Fiyat ve stok yönetimine git</Link></p>
             </div>
           )}
         </div>

@@ -1,6 +1,7 @@
 package com.barsege.productservice.controller;
 
 import com.barsege.productservice.dto.request.CreateProductRequest;
+import com.barsege.productservice.dto.request.UpdateProductRequest;
 import com.barsege.productservice.dto.response.ProductResponse;
 import com.barsege.productservice.service.ProductService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -34,5 +35,11 @@ public class ProductController {
     @PostMapping
     public ProductResponse createProduct(@Valid @RequestBody CreateProductRequest request) {
         return productService.createProduct(request);
+    }
+
+    @Operation(summary = "Update product price or stock", security = @SecurityRequirement(name = "bearerAuth"))
+    @PatchMapping("/{id}")
+    public ProductResponse updateProduct(@PathVariable("id") Long id, @Valid @RequestBody UpdateProductRequest request) {
+        return productService.updateProduct(id, request);
     }
 }

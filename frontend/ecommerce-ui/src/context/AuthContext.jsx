@@ -92,10 +92,6 @@ export function AuthProvider({ children }) {
     keycloak.register();
   }
 
-  function forgotPassword() {
-    keycloak.login({ action: "UPDATE_PASSWORD" });
-  }
-
   function goToAccount() {
     keycloak.accountManagement();
   }
@@ -136,7 +132,6 @@ export function AuthProvider({ children }) {
     hasRole,
     login,
     register,
-    forgotPassword,
     goToAccount,
     logout,
     getToken,

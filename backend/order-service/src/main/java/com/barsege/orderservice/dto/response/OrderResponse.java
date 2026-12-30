@@ -10,6 +10,7 @@ public record OrderResponse(
         String userId,
         BigDecimal totalAmount,
         OrderStatus status,
+        String stockFailureReason,
         List<OrderItemResponse> items
 ) {
 }

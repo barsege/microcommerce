@@ -18,6 +18,23 @@ public class RabbitMQConfig {
     public static final String ORDER_EXCHANGE = "order.exchange";
     public static final String ORDER_CREATED_ROUTING_KEY = "order.created";
 
+    public static final String STOCK_FAILED_QUEUE = "order.stock-reservation-failed.queue";
+
+    @Bean
+    public TopicExchange stockExchange() {
+        return new TopicExchange("stock.exchange");
+    }
+
+    @Bean
+    public Queue stockFailedQueue() {
+        return QueueBuilder.durable(STOCK_FAILED_QUEUE).build();
+    }
+
+    @Bean
+    public Binding stockFailedBinding() {
+        return BindingBuilder.bind(stockFailedQueue()).to(stockExchange()).with("stock.reservation.failed");
+    }
+
     public static final String PAYMENT_EXCHANGE = "payment.exchange";
 
     public static final String PAYMENT_COMPLETED_QUEUE = "order.payment-completed.queue";

@@ -6,6 +6,7 @@ public record OrderCreatedItemEvent(
         Long productId,
         String productName,
         BigDecimal unitPrice,
-        Integer quantity
+        Integer quantity,
+        Long cartItemId
 ) {
 }

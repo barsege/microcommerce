@@ -10,6 +10,7 @@ public record CreateOrderItemRequest(
         @NotNull Long productId,
         @NotBlank String productName,
         @NotNull BigDecimal unitPrice,
-        @NotNull @Min(1) Integer quantity
+        @NotNull @Min(1) Integer quantity,
+        Long cartItemId
 ) {
 }

@@ -18,6 +18,10 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import com.barsege.orderservice.exception.PriceChangedException;
+import static org.mockito.Mockito.verifyNoInteractions;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +32,9 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTest {
+    private final com.barsege.orderservice.entity.DeliveryAddress delivery =
+            new com.barsege.orderservice.entity.DeliveryAddress("Ada", "Test", "ada@example.org",
+                    "5000000000", "Ankara", "Çankaya", "06000", "Test Sokak No 1");
 
     @Mock
     private OrderRepository orderRepository;
@@ -38,8 +45,39 @@ class OrderServiceTest {
     @InjectMocks
     private OrderService orderService;
 
+    @Mock
+    private ProductCatalog catalog;
+
+    @Test
+    void shouldReturnFullQuoteWithoutSavingWhenPriceChanges() {
+        when(catalog.prices(Set.of(1L, 2L))).thenReturn(Map.of(
+                1L, new ProductCatalog.ProductPrice(1L, "Keyboard", new BigDecimal("60.25")),
+                2L, new ProductCatalog.ProductPrice(2L, "Mouse", BigDecimal.TEN)));
+        var request = new CreateOrderRequest(null, List.of(
+                new CreateOrderItemRequest(1L, "Keyboard", BigDecimal.ONE, 2, 11L),
+                new CreateOrderItemRequest(2L, "Mouse", BigDecimal.TEN, 1, 11L)), delivery);
+
+        assertThatThrownBy(() -> orderService.createOrder("user", request))
+                .isInstanceOfSatisfying(PriceChangedException.class, ex -> {
+                    assertThat(ex.getTotalAmount()).isEqualByComparingTo("130.50");
+                    assertThat(ex.getItems()).hasSize(2);
+                    assertThat(ex.getItems().get(0).unitPrice()).isEqualByComparingTo("60.25");
+                });
+        verifyNoInteractions(orderRepository, orderEventPublisher);
+    }
+
+    @Test
+    void shouldRejectMissingProduct() {
+        when(catalog.prices(Set.of(1L))).thenReturn(Map.of());
+        assertThatThrownBy(() -> orderService.createOrder("user", createOrderRequest()))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(orderRepository, orderEventPublisher);
+    }
+
     @Test
     void shouldCreateOrderAndPublishEvent() {
+        when(catalog.prices(Set.of(1L))).thenReturn(Map.of(
+                1L, new ProductCatalog.ProductPrice(1L, "Catalog name", new BigDecimal("50.00"))));
         when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
             Order order = invocation.getArgument(0);
             order.setId(10L);
@@ -56,6 +94,8 @@ class OrderServiceTest {
         assertThat(eventCaptor.getValue().orderId()).isEqualTo(10L);
         assertThat(eventCaptor.getValue().userId()).isEqualTo("keycloak-sub-user-1");
         assertThat(eventCaptor.getValue().items()).hasSize(1);
+        assertThat(eventCaptor.getValue().items().get(0).productName()).isEqualTo("Catalog name");
+        assertThat(eventCaptor.getValue().totalAmount()).isEqualByComparingTo("100.00");
     }
 
     @Test
@@ -112,7 +152,7 @@ class OrderServiceTest {
     private CreateOrderRequest createOrderRequest() {
         return new CreateOrderRequest(
                 null,
-                List.of(new CreateOrderItemRequest(1L, "Keyboard", BigDecimal.valueOf(50), 2))
+                List.of(new CreateOrderItemRequest(1L, "Keyboard", BigDecimal.valueOf(50), 2, 11L)), delivery
         );
     }
 

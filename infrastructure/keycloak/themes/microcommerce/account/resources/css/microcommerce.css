@@ -1,0 +1,142 @@
+:root {
+    --mc-paper: #f8f6f0;
+    --mc-panel: #fffefb;
+    --mc-ink: #202a22;
+    --mc-green: #264638;
+    --mc-line: #e4e1d7;
+    --mc-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --mc-sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --pf-global--FontFamily--sans-serif: var(--mc-sans);
+    --pf-global--primary-color--100: var(--mc-green);
+    --pf-global--primary-color--200: #1b3528;
+    --pf-global--link--Color: var(--mc-green);
+    --pf-global--link--Color--hover: #1b3528;
+    --pf-global--BorderColor--100: var(--mc-line);
+}
+
+body,
+.pf-c-page,
+.pf-c-page__main {
+    background: var(--mc-paper);
+    color: var(--mc-ink);
+    font-family: var(--mc-sans);
+}
+
+.pf-c-page__header {
+    --pf-c-page__header--BackgroundColor: #fbfaf6;
+    --pf-c-page__header--Color: var(--mc-green);
+    background: #fbfaf6;
+    border-bottom: 1px solid var(--mc-line);
+    color: var(--mc-green);
+}
+
+.pf-c-page__header .brand {
+    display: block;
+    height: 35px;
+    max-width: 100%;
+    object-fit: contain;
+    object-position: left center;
+}
+
+.pf-c-page__header a,
+.pf-c-page__header .pf-c-button.pf-m-link,
+.pf-c-page__header .pf-c-button.pf-m-plain,
+.pf-c-page__header .pf-c-dropdown__toggle {
+    color: var(--mc-green);
+}
+
+.pf-c-page__header .pf-c-button.pf-m-primary {
+    --pf-c-button--m-primary--BackgroundColor: var(--mc-green);
+    --pf-c-button--m-primary--hover--BackgroundColor: #1b3528;
+    min-height: 38px;
+    border-radius: 6px;
+    background-color: var(--mc-green);
+    color: #fffdf7;
+}
+
+.pf-c-page__sidebar,
+.pf-c-page__sidebar .pf-c-nav {
+    --pf-c-page__sidebar--BackgroundColor: #eeeee5;
+    --pf-c-nav--BackgroundColor: #eeeee5;
+    background: #eeeee5;
+    color: var(--mc-green);
+}
+
+.pf-c-page__sidebar .pf-c-nav__link {
+    color: var(--mc-ink);
+}
+
+.pf-c-page__sidebar .pf-c-nav__link:hover,
+.pf-c-page__sidebar .pf-c-nav__link.pf-m-current,
+.pf-c-page__sidebar .pf-c-nav__link[aria-current="page"] {
+    background: #dce6d9;
+    color: var(--mc-green);
+}
+
+.pf-c-page__sidebar .pf-c-nav__link::after {
+    --pf-c-nav__link--m-current--after--BorderColor: var(--mc-green);
+}
+
+.pf-c-page__main-section {
+    --pf-c-page__main-section--BackgroundColor: var(--mc-paper);
+}
+
+.pf-c-page__main-section.pf-m-light {
+    background: var(--mc-paper);
+    box-shadow: none;
+}
+
+.pf-c-page__main h1,
+.pf-c-page__main h2 {
+    color: var(--mc-green);
+    font-family: var(--mc-serif);
+    font-weight: 700;
+}
+
+.pf-c-page__main h1,
+.pf-c-page__main h1.pf-c-title {
+    font-size: clamp(2rem, 3.8vw, 3.15rem);
+    line-height: 1.08;
+    letter-spacing: -.035em;
+}
+
+.pf-c-page__main .pf-c-card,
+.pf-c-page__main .personal-info-form {
+    background: var(--mc-panel);
+    border: 1px solid var(--mc-line);
+    border-radius: 14px;
+    box-shadow: none;
+}
+
+.pf-c-page__main .personal-info-form {
+    max-width: 720px;
+    padding: clamp(16px, 3vw, 28px);
+}
+
+.pf-c-page__main .pf-c-form-control {
+    --pf-c-form-control--BackgroundColor: var(--mc-panel);
+    --pf-c-form-control--BorderTopColor: #c5c6ba;
+    --pf-c-form-control--BorderRightColor: #c5c6ba;
+    --pf-c-form-control--BorderBottomColor: #c5c6ba;
+    --pf-c-form-control--BorderLeftColor: #c5c6ba;
+    min-height: 41px;
+    border-radius: 6px;
+    color: var(--mc-ink);
+}
+
+.pf-c-page__main .pf-c-button {
+    border-radius: 6px;
+}
+
+.pf-c-page__main .pf-c-button.pf-m-primary {
+    --pf-c-button--m-primary--BackgroundColor: var(--mc-green);
+    --pf-c-button--m-primary--hover--BackgroundColor: #1b3528;
+    --pf-c-button--m-primary--focus--BackgroundColor: #1b3528;
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+    outline: 2px solid var(--mc-green);
+    outline-offset: 2px;
+}

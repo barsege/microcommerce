@@ -5,6 +5,12 @@ spring:
   application:
     name: product-service
 
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: http://localhost:8089/realms/microcommerce
+
   datasource:
     url: jdbc:postgresql://localhost:5432/product_db
     username: postgres

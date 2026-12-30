@@ -27,6 +27,8 @@ services:
       KEYCLOAK_ADMIN_PASSWORD: admin
     ports:
       - "8089:8080"
+    volumes:
+      - ./keycloak/themes/microcommerce:/opt/keycloak/themes/microcommerce:ro
 
 volumes:
   postgres_data:

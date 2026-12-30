@@ -1,25 +1,31 @@
 import { useEffect, useState } from "react";
 import ErrorState from "../components/ErrorState.jsx";
 import LoadingState from "../components/LoadingState.jsx";
-import { clearCart, getCart, removeCartItem, updateCartItem } from "../api/cartApi.js";
-import { createOrderFromCart } from "../api/orderApi.js";
+import { clearCart, getCart, isPaymentApplied, removeCartItem, updateCartItem } from "../api/cartApi.js";
+import { Link } from "react-router-dom";
+import { getOrder } from "../api/orderApi.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { formatCurrency } from "../utils/formatters.js";
 
 function CartPage() {
   const { isAuthenticated, isLoading, login } = useAuth();
   const [cart, setCart] = useState(null);
-  const [order, setOrder] = useState(null);
+  const [pendingId, setPendingId] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [refresh, setRefresh] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   async function loadCart() {
+    setRefresh(value => value + 1);
     setLoading(true);
     setError("");
 
     try {
-      setCart(await getCart());
+      const current = await getCart();
+      setCart(current);
+      setPendingId(sessionStorage.getItem(`pendingOrder:${current.userId}`));
     } catch (err) {
       setCart({ items: [], totalAmount: 0 });
       setError(err.message);
@@ -35,6 +41,46 @@ function CartPage() {
       setLoading(false);
     }
   }, [isAuthenticated, isLoading]);
+
+  const userId = cart?.userId;
+  useEffect(() => {
+    if (!isAuthenticated || !pendingId || !userId || loading) return;
+    let cancelled = false;
+    let timer;
+    let attempts = 0;
+    async function checkOrder() {
+      try {
+        const order = await getOrder(pendingId);
+        const failed = ["STOCK_RESERVATION_FAILED", "PAYMENT_FAILED", "CANCELLED"].includes(order.status);
+        if (failed || (order.status === "PAID" && await isPaymentApplied(pendingId))) {
+          const updated = await getCart();
+          if (cancelled) return;
+          setCart(updated);
+          setPendingId(null);
+          sessionStorage.removeItem(`pendingOrder:${userId}`);
+          if (failed) {
+            setError(order.stockFailureReason || "Sipariş tamamlanamadı. Ürünleriniz sepetinizde kaldı.");
+          } else {
+            setNotice(`#${pendingId} numaralı siparişinizin ödemesi alındı. Satın aldığınız ürünler sepetten çıkarıldı.`);
+          }
+          return;
+        }
+      } catch {
+        // A temporary connection error does not establish the payment outcome.
+      }
+      if (cancelled) return;
+      if (++attempts < 30) {
+        timer = setTimeout(checkOrder, 1500);
+      } else {
+        setError("Sonuç henüz doğrulanamadı. Tekrar kontrol etmek için sepeti yenileyin.");
+      }
+    }
+    checkOrder();
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [pendingId, userId, isAuthenticated, loading, refresh]);
 
   async function handleQuantityChange(productId, quantity) {
     setBusy(true);
@@ -69,23 +115,7 @@ function CartPage() {
 
     try {
       await clearCart();
-      setCart({ items: [], totalAmount: 0 });
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function handleCreateOrder() {
-    setBusy(true);
-    setError("");
-    setOrder(null);
-
-    try {
-      const createdOrder = await createOrderFromCart(cart);
-      setOrder(createdOrder);
-      await handleClearCart();
+      setCart({ ...cart, items: [], totalAmount: 0 });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -96,17 +126,17 @@ function CartPage() {
   const items = cart?.items || [];
 
   if (isLoading) {
-    return <LoadingState text="Checking login..." />;
+    return <LoadingState text="Oturum kontrol ediliyor…" />;
   }
 
   if (!isAuthenticated) {
     return (
-      <section>
-        <div className="content-panel auth-required">
-          <h1>Lütfen giriş yapın</h1>
-          <p className="muted">Sepetinizi görüntülemek için Keycloak ile giriş yapmanız gerekir.</p>
+      <section className="shopping-page">
+        <div className="content-panel shopping-empty">
+          <h1>Sepetim</h1>
+          <p>Sepetinizi görmek için giriş yapın.</p>
           <button className="primary-button" type="button" onClick={login}>
-            Login
+            Giriş yap
           </button>
         </div>
       </section>
@@ -114,70 +144,81 @@ function CartPage() {
   }
 
   return (
-    <section>
-      <div className="page-heading">
-        <div>
-          <p className="eyebrow">My cart</p>
-          <h1>Cart</h1>
-        </div>
-        <button className="secondary-button" type="button" onClick={loadCart}>
-          Refresh
+    <section className="shopping-page">
+      <Link className="shopping-back" to="/products">← Alışverişe devam et</Link>
+      <div className="shopping-heading">
+        <h1>Sepetim</h1>
+        <button className="secondary-button" type="button" disabled={busy || loading} onClick={loadCart}>
+          Yenile
         </button>
       </div>
 
-      {loading && <LoadingState text="Loading cart..." />}
+      {loading && <LoadingState text="Sepet yükleniyor…" />}
       <ErrorState message={error} />
+      {pendingId && <div className="state-box" role="status">#{pendingId} numaralı siparişinizin sonucu bekleniyor. Ödeme onaylandığında sepetiniz güncellenecek.</div>}
+      {notice && <div className="state-box success-box" role="status">{notice}</div>}
 
-      {!loading && (
-        <div className="content-panel">
-          {items.length === 0 ? (
-            <p className="muted">Your cart is empty.</p>
-          ) : (
-            <>
-              <div className="table-list">
-                {items.map((item) => (
-                  <div className="cart-row" key={item.productId}>
-                    <div>
-                      <strong>{item.productName}</strong>
-                      <p className="muted">{formatCurrency(item.unitPrice)} each</p>
-                    </div>
+      {!loading && items.length === 0 && !error && (
+        <div className="content-panel shopping-empty">
+          <h2>Sepetiniz boş</h2>
+          <Link className="primary-button" to="/products">Ürünleri keşfet</Link>
+          {notice && <Link className="shopping-back" to="/orders">Siparişlerime git →</Link>}
+        </div>
+      )}
+
+      {!loading && items.length > 0 && (
+        <div className="shopping-layout">
+          <section className="content-panel shopping-card" aria-labelledby="cart-items-title">
+            <div className="shopping-card-heading">
+              <h2 id="cart-items-title">Sepetinizdeki ürünler</h2>
+              <button className="ghost-button small" type="button" disabled={busy} onClick={handleClearCart}>
+                Sepeti temizle
+              </button>
+            </div>
+            <ul className="shopping-lines cart-lines">
+              {items.map((item) => (
+                <li className="cart-row" key={item.productId}>
+                  <div className="cart-product">
+                    <Link to={`/products/${item.productId}`}>{item.productName}</Link>
+                    <span className="shopping-secondary">{formatCurrency(item.unitPrice)} / adet</span>
+                  </div>
+                  <label className="cart-quantity">
+                    Adet
                     <input
-                      aria-label={`Quantity for ${item.productName}`}
+                      aria-label={`${item.productName} adedi`}
                       min="1"
                       type="number"
                       value={item.quantity}
                       disabled={busy}
                       onChange={(event) => handleQuantityChange(item.productId, event.target.value)}
                     />
-                    <strong>{formatCurrency(item.totalPrice)}</strong>
-                    <button className="ghost-button" type="button" disabled={busy} onClick={() => handleRemove(item.productId)}>
-                      Remove
-                    </button>
-                  </div>
-                ))}
-              </div>
-
-              <div className="summary-row">
-                <strong>Total: {formatCurrency(cart.totalAmount)}</strong>
-                <div className="actions">
-                  <button className="secondary-button" type="button" disabled={busy} onClick={handleClearCart}>
-                    Clear cart
+                  </label>
+                  <strong className="line-amount">{formatCurrency(item.totalPrice)}</strong>
+                  <button className="ghost-button small" type="button" disabled={busy}
+                    aria-label={`${item.productName} ürününü kaldır`} onClick={() => handleRemove(item.productId)}>
+                    Kaldır
                   </button>
-                  <button className="primary-button" type="button" disabled={busy} onClick={handleCreateOrder}>
-                    Create order
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
+                </li>
+              ))}
+            </ul>
+          </section>
+          <aside className="content-panel shopping-card shopping-summary" aria-labelledby="cart-summary-title">
+            <h2 id="cart-summary-title">Sepet özeti</h2>
+            <div className="summary-total">
+              <span>Toplam</span>
+              <strong>{formatCurrency(cart.totalAmount)}</strong>
+            </div>
+            {busy ? (
+              <button className="primary-button summary-action" type="button" disabled>Sepet güncelleniyor…</button>
+            ) : (
+              <Link className="primary-button summary-action" to="/checkout">
+                {pendingId ? "Ödemeyi kontrol et" : "Teslimat ve ödeme"} <span aria-hidden="true">→</span>
+              </Link>
+            )}
+          </aside>
         </div>
       )}
 
-      {order && (
-        <div className="state-box success-box">
-          Order #{order.orderId} created with status {order.status}.
-        </div>
-      )}
     </section>
   );
 }

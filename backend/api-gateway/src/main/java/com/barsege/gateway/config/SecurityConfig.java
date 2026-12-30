@@ -45,6 +45,7 @@ public class SecurityConfig {
                                 "/*/v3/api-docs/**"
                         ).permitAll()
                         .pathMatchers(HttpMethod.POST, "/api/products").hasRole("ADMIN")
+                        .pathMatchers(HttpMethod.PATCH, "/api/products/**").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.PUT, "/api/products/**").hasRole("ADMIN")
                         .pathMatchers(HttpMethod.DELETE, "/api/products/**").hasRole("ADMIN")
                         .pathMatchers("/api/carts/**", "/api/orders/**").hasRole("USER")

@@ -19,6 +19,11 @@ public class CartController {
 
     private final CartService cartService;
 
+    @GetMapping("/payments/{orderId}/applied")
+    public boolean isPaymentApplied(@AuthenticationPrincipal Jwt jwt, @PathVariable("orderId") Long orderId) {
+        return cartService.isPaymentApplied(jwt.getSubject(), orderId);
+    }
+
     @Operation(summary = "Add item to authenticated user's cart", security = @SecurityRequirement(name = "bearerAuth"))
     @PostMapping("/items")
     public CartResponse addItem(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AddCartItemRequest request) {

@@ -23,11 +23,12 @@ public class OrderMapper {
                 order.getUserId(),
                 order.getTotalAmount(),
                 order.getStatus(),
+                order.getStockFailureReason(),
                 items
         );
     }
 
-    private static OrderItemResponse toItemResponse(OrderItem item) {
+    public static OrderItemResponse toItemResponse(OrderItem item) {
         return new OrderItemResponse(
                 item.getId(),
                 item.getProductId(),

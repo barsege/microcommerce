@@ -17,6 +17,11 @@ spring:
       server:
         webflux:
           routes:
+            - id: payment-service
+              uri: lb://PAYMENT-SERVICE
+              predicates:
+                - Path=/api/payments/**
+
             - id: product-service
               uri: lb://PRODUCT-SERVICE
               predicates:

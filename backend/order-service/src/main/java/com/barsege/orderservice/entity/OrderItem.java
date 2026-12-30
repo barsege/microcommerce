@@ -20,6 +20,8 @@ public class OrderItem {
 
     private Long productId;
 
+    private Long cartItemId;
+
     private String productName;
 
     private BigDecimal unitPrice;

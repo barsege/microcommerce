@@ -14,6 +14,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Optional;
+import java.util.List;
+import com.barsege.cartservice.event.PaymentCompletedEvent;
+import com.barsege.cartservice.repository.AppliedPaymentRepository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -26,12 +29,15 @@ class CartServiceTest {
     @Mock
     private CartRepository cartRepository;
 
+    @Mock
+    private AppliedPaymentRepository appliedPayments;
+
     @InjectMocks
     private CartService cartService;
 
     @Test
     void shouldAddItemToNewCart() {
-        when(cartRepository.findByUserId("user-1")).thenReturn(Optional.empty());
+        when(cartRepository.findForUpdateByUserId("user-1")).thenReturn(Optional.empty());
         when(cartRepository.save(any(Cart.class))).thenAnswer(invocation -> {
             Cart cart = invocation.getArgument(0);
             cart.setId(1L);
@@ -48,7 +54,7 @@ class CartServiceTest {
     @Test
     void shouldUpdateQuantityWhenAddingExistingItem() {
         Cart cart = cartWithItem();
-        when(cartRepository.findByUserId("user-1")).thenReturn(Optional.of(cart));
+        when(cartRepository.findForUpdateByUserId("user-1")).thenReturn(Optional.of(cart));
         when(cartRepository.save(cart)).thenReturn(cart);
 
         CartResponse response = cartService.addItem("user-1", request(2));
@@ -82,7 +88,7 @@ class CartServiceTest {
     @Test
     void shouldRemoveItem() {
         Cart cart = cartWithItem();
-        when(cartRepository.findByUserId("user-1")).thenReturn(Optional.of(cart));
+        when(cartRepository.findForUpdateByUserId("user-1")).thenReturn(Optional.of(cart));
         when(cartRepository.save(cart)).thenReturn(cart);
 
         CartResponse response = cartService.removeItem("user-1", 1L);
@@ -94,7 +100,7 @@ class CartServiceTest {
     @Test
     void shouldUpdateItemQuantity() {
         Cart cart = cartWithItem();
-        when(cartRepository.findByUserId("user-1")).thenReturn(Optional.of(cart));
+        when(cartRepository.findForUpdateByUserId("user-1")).thenReturn(Optional.of(cart));
         when(cartRepository.save(cart)).thenReturn(cart);
 
         CartResponse response = cartService.updateItemQuantity("user-1", 1L, 4);
@@ -121,12 +127,51 @@ class CartServiceTest {
     @Test
     void shouldClearCart() {
         Cart cart = cartWithItem();
-        when(cartRepository.findByUserId("user-1")).thenReturn(Optional.of(cart));
+        when(cartRepository.findForUpdateByUserId("user-1")).thenReturn(Optional.of(cart));
 
         cartService.clearCart("user-1");
 
         assertThat(cart.getItems()).isEmpty();
         verify(cartRepository).save(cart);
+    }
+
+    @Test
+    void paymentRemovesOnlyPurchasedQuantitiesOnce() {
+        var cart = cartWithItem();
+        cart.getItems().get(0).updateQuantity(5);
+        var extra = CartItem.builder().id(2L).productId(2L).quantity(1).build();
+        cart.getItems().add(extra);
+        when(cartRepository.findForUpdateByUserId("user-1")).thenReturn(Optional.of(cart));
+        when(appliedPayments.markApplied(9L, "user-1")).thenReturn(1, 0);
+        var event = new PaymentCompletedEvent(9L, "user-1",
+                List.of(new PaymentCompletedEvent.Item(1L, 2, 1L)));
+
+        cartService.applyPayment(event);
+        cartService.applyPayment(event);
+
+        assertThat(cart.getItems()).hasSize(2).contains(extra);
+        assertThat(cart.getItems().get(0).getQuantity()).isEqualTo(3);
+        assertThat(cart.getItems().get(0).getTotalPrice()).isEqualByComparingTo("150");
+    }
+
+    @Test
+    void paymentRemovesFullyPurchasedLine() {
+        var cart = cartWithItem();
+        when(cartRepository.findForUpdateByUserId("user-1")).thenReturn(Optional.of(cart));
+        when(appliedPayments.markApplied(9L, "user-1")).thenReturn(1);
+        cartService.applyPayment(new PaymentCompletedEvent(9L, "user-1",
+                List.of(new PaymentCompletedEvent.Item(1L, 1, 1L))));
+        assertThat(cart.getItems()).isEmpty();
+    }
+
+    @Test
+    void paymentPreservesReaddedProductWithDifferentLineId() {
+        var cart = cartWithItem();
+        when(cartRepository.findForUpdateByUserId("user-1")).thenReturn(Optional.of(cart));
+        when(appliedPayments.markApplied(9L, "user-1")).thenReturn(1);
+        cartService.applyPayment(new PaymentCompletedEvent(9L, "user-1",
+                List.of(new PaymentCompletedEvent.Item(1L, 1, 99L))));
+        assertThat(cart.getItems()).hasSize(1);
     }
 
     private AddCartItemRequest request(int quantity) {

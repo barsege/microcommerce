@@ -1,9 +1,11 @@
 package com.barsege.productservice.service;
 
 import com.barsege.productservice.dto.request.CreateProductRequest;
+import com.barsege.productservice.dto.request.UpdateProductRequest;
 import com.barsege.productservice.dto.response.ProductResponse;
 import com.barsege.productservice.entity.Product;
 import com.barsege.productservice.repository.ProductRepository;
+import com.barsege.productservice.event.StockItemEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -12,6 +14,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -87,30 +90,87 @@ class ProductServiceTest {
     }
 
     @Test
-    void shouldReserveStock() {
-        Product product = product();
-        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+    void shouldReserveAllProducts() {
+        Product first = product();
+        Product second = product();
+        second.setId(2L);
+        when(productRepository.findForUpdateById(1L)).thenReturn(Optional.of(first));
+        when(productRepository.findForUpdateById(2L)).thenReturn(Optional.of(second));
 
-        productService.reserveStock(1L, 3);
-
-        assertThat(product.getReservedStock()).isEqualTo(5);
-        verify(productRepository).save(product);
+        assertThat(productService.reserveStock(List.of(
+                new StockItemEvent(2L, 8, 11L), new StockItemEvent(1L, 3, 11L)))).isEmpty();
+        assertThat(first.getReservedStock()).isEqualTo(5);
+        assertThat(second.getReservedStock()).isEqualTo(10);
     }
 
     @Test
-    void shouldThrowWhenInsufficientStock() {
+    void shouldUpdatePriceAndStockWhileKeepingReservations() {
         Product product = product();
-        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+        when(productRepository.findForUpdateById(1L)).thenReturn(Optional.of(product));
 
-        assertThatThrownBy(() -> productService.reserveStock(1L, 20))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Insufficient stock");
+        ProductResponse updated = productService.updateProduct(1L,
+                new UpdateProductRequest(BigDecimal.valueOf(125), 7, 10));
+
+        assertThat(updated.price()).isEqualByComparingTo("125");
+        assertThat(updated.stock()).isEqualTo(7);
+        assertThat(updated.reservedStock()).isEqualTo(2);
+        assertThat(updated.availableStock()).isEqualTo(5);
+    }
+
+    @Test
+    void shouldRejectStockBelowReservationsOrBasedOnAnOldQuantity() {
+        Product product = product();
+        when(productRepository.findForUpdateById(1L)).thenReturn(Optional.of(product));
+
+        assertThatThrownBy(() -> productService.updateProduct(1L,
+                new UpdateProductRequest(BigDecimal.ONE, 1, 10))).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> productService.updateProduct(1L,
+                new UpdateProductRequest(null, 8, 11))).isInstanceOf(ResponseStatusException.class);
+        assertThat(product.getStock()).isEqualTo(10);
+        assertThat(product.getReservedStock()).isEqualTo(2);
+        assertThat(product.getPrice()).isEqualByComparingTo("100");
+    }
+
+    @Test
+    void shouldRejectCombinedQuantityAcrossLines() {
+        Product product = product();
+        when(productRepository.findForUpdateById(1L)).thenReturn(Optional.of(product));
+        assertThat(productService.reserveStock(List.of(
+                new StockItemEvent(1L, 5, 11L), new StockItemEvent(1L, 4, 11L)))).isPresent();
+        assertThat(product.getReservedStock()).isEqualTo(2);
+    }
+
+    @Test
+    void shouldKeepExistingReservationsWhenSecondProductIsShort() {
+        Product first = product();
+        Product second = product();
+        second.setId(2L);
+        second.setName("Kitap");
+        second.setStock(2);
+        when(productRepository.findForUpdateById(1L)).thenReturn(Optional.of(first));
+        when(productRepository.findForUpdateById(2L)).thenReturn(Optional.of(second));
+        var failure = productService.reserveStock(List.of(
+                new StockItemEvent(1L, 2, 11L), new StockItemEvent(2L, 8, 11L)));
+
+        assertThat(first.getReservedStock()).isEqualTo(2);
+        assertThat(second.getReservedStock()).isEqualTo(2);
+        assertThat(failure.orElseThrow()).contains("Kitap");
+    }
+
+    @Test
+    void shouldLeaveFirstProductUntouchedWhenSecondIsMissing() {
+        Product first = product();
+        when(productRepository.findForUpdateById(1L)).thenReturn(Optional.of(first));
+        when(productRepository.findForUpdateById(2L)).thenReturn(Optional.empty());
+        assertThat(productService.reserveStock(List.of(
+                new StockItemEvent(1L, 1, 11L), new StockItemEvent(2L, 1, 11L)))).isPresent();
+        assertThat(first.getReservedStock()).isEqualTo(2);
     }
 
     @Test
     void shouldReleaseStock() {
         Product product = product();
-        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+        when(productRepository.findForUpdateById(1L)).thenReturn(Optional.of(product));
 
         productService.releaseStock(1L, 1);
 
@@ -121,7 +181,7 @@ class ProductServiceTest {
     @Test
     void shouldConfirmStock() {
         Product product = product();
-        when(productRepository.findById(1L)).thenReturn(Optional.of(product));
+        when(productRepository.findForUpdateById(1L)).thenReturn(Optional.of(product));
 
         productService.confirmStock(1L, 2);
 

@@ -39,6 +39,9 @@ public class Order {
 
     private String userId;
 
+    @jakarta.persistence.Embedded
+    private DeliveryAddress delivery;
+
     private BigDecimal totalAmount;
     
     @Column(nullable = false, length = 3)
@@ -46,6 +49,9 @@ public class Order {
 
     @Enumerated(EnumType.STRING)
     private OrderStatus status;
+
+    @Column(length = 512)
+    private String stockFailureReason;
 
     private LocalDateTime createdAt;
 
